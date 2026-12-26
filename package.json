@@ -1,6 +1,6 @@
 {
   "name": "friend-slop-engine",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A Three.js game engine and command-line tool: fast by default, multiplayer and free Cloudflare hosting when you want them.",
   "license": "MIT",
   "repository": {

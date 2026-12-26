@@ -94,3 +94,8 @@ test('renaming says what it would do, and does it only with --write', () => {
   expect(read('copy', 'templates', 'base', 'src', 'rules.ts')).toContain("from '@me/other-name'");
   expect(rename('last').stdout).toMatch(/@me\/other-name -> last: \d\d+ places/);
 });
+
+test('knows which of two versions is newer', async () => {
+  const { newer } = await import('../bin/new.js' as string) as { newer(a: string, b: string): boolean };
+  expect([newer('0.3.1', '0.3.0'), newer('0.10.0', '0.9.9'), newer('1.0.0', '0.9.9'), newer('0.3.0', '0.3.0'), newer('0.2.9', '0.3.0')]).toEqual([true, true, true, false, false]);
+});

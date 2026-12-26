@@ -43,9 +43,25 @@ function lay(files, part) {
   return files;
 }
 
+const REPO = own.repository.url.replace(/^git\+|\.git$/g, '');
+const release = (version) => `${REPO}/releases/download/v${version}/${own.name}.tgz`;
+export const newer = (a, b) => { const [x, y] = [a, b].map((v) => v.split('.').map(Number)); const i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
+/** npx keeps what it once got from an address for good, so "latest" may be an old one. Undefined: this is the latest, or nobody answers. */
+async function latest() {
+  if (!/[\\/]_npx[\\/]/.test(HOME)) return;
+  try {
+    const answer = await fetch(`${REPO}/releases/latest`, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(4000) });
+    const version = /\/v(\d+\.\d+\.\d+)$/.exec(answer.headers.get('location') ?? '')?.[1];
+    return version && newer(version, own.version) ? version : undefined;
+  } catch { /* Offline: this one does. */ }
+}
+
 export async function make(argv) {
   const { rest, opt } = parse(argv, { flags: ['party', 'cloudflare', 'no-install', 'json'], values: ['engine'] });
   if (rest.length !== 1) throw new Stop('Which folder? Try: new my-game');
+  const version = opt.engine ? undefined : await latest();
+  // An address with the version in it is a new one to npx.
+  if (version) return spawnSync('npx', ['--yes', release(version), 'new', ...argv], { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1;
   const root = resolve(rest[0]);
   if (existsSync(root) && readdirSync(root).some((f) => f !== '.git')) throw new Stop(`${root} is not empty. Choose a new folder, or run "add" in a game that exists.`);
   const name = basename(root).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[._-]+|-+$/g, '') || 'game';
@@ -76,7 +92,7 @@ export async function make(argv) {
 
 /** The package is not on npm: a game gets it from the release this command came from. A path becomes absolute, because npm reads it from the new folder. */
 const engineFor = (spec) => {
-  if (!spec) return `${own.repository.url.replace(/^git\+|\.git$/g, '')}/releases/download/v${own.version}/${own.name}.tgz`;
+  if (!spec) return release(own.version);
   const path = spec.replace(/^file:/, '');
   return /^(file:|\.|\/|[a-z]:\\)|\.tgz$/i.test(spec) && !/^https?:/.test(spec) ? `file:${resolve(path)}` : spec;
 };
