@@ -1,0 +1,16 @@
+/* What only a game with friends has: name and code on the first screen, who is here, and the buttons in the pause menu. */
+#start input { width: 240px; height: 48px; padding: 0 16px; border: 2px solid #ffffff3d; border-radius: var(--ui-round); background: #14151ab3; color: inherit; font: inherit; font-size: 18px; text-align: center; user-select: text; -webkit-user-select: text; }
+#start input:focus { outline: 0; border-color: var(--ui-accent); }
+#start { gap: 14px; }
+#start h1 { margin-bottom: 14px; }
+#code:not(:placeholder-shown) { text-transform: uppercase; letter-spacing: .2em; }
+#why { min-height: 1.2em; padding: 0 12px; border-radius: 8px; text-shadow: 0 1px 6px #000; text-align: center; }
+
+#who { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 44px); left: max(24px, env(safe-area-inset-left)); display: grid; gap: 6px; padding: 0; list-style: none; font-size: 16px; }
+#who li { display: flex; align-items: center; gap: 8px; }
+#who i { width: 14px; height: 14px; border-radius: 50%; background: var(--coat); box-shadow: 0 0 0 2px #ffffffb3; }
+#who li.talks i { box-shadow: 0 0 0 4px var(--ui-accent); }
+
+.extra { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.extra .room { grid-column: 1 / -1; padding: 4px 0 6px; font-size: 24px; letter-spacing: .2em; text-indent: .2em; text-align: center; user-select: text; -webkit-user-select: text; }
+.extra .leave { grid-column: 1 / -1; }

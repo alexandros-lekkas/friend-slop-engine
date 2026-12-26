@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- The page: the picture, and what lies over it. Keep words few. What each part does is in src/main.ts and src/start.ts. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#2f4a34">
+  <title>{{title}}</title>
+  <link rel="icon" href="/favicon.svg">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="hud" hidden>
+    <div id="count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.500 7 .9-5.100 4.900 1.300 7L12 17.900 5.800 21.300l1.300-7L2 9.400l7-.9z"/></svg><span id="stars"></span></div>
+    <ul id="who"></ul>
+    <div id="time" role="timer"></div>
+    <div id="over" hidden><div id="result" role="status"></div><button id="again" class="ui-button ui-main" type="button">Again</button></div>
+  </div>
+  <form id="start" hidden>
+    <h1>{{title}}</h1>
+    <input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Your name" aria-label="Your name">
+    <button id="play" class="ui-button ui-main">Play</button>
+    <input id="code" maxlength="5" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="Have a code?" aria-label="Code of a friend's game">
+    <p id="why" role="alert"></p>
+  </form>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
