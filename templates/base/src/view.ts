@@ -3,10 +3,14 @@
 import * as THREE from 'three';
 import { Herd, Kit, ParticleShape, Particles, Stage, ThirdPerson, particle, type Body, type Controls, type Session } from 'friend-slop-engine';
 import { post, sky } from 'friend-slop-engine/look';
-import { Figure } from './figure.ts';
+import { CAST, CAST_NAMES, People, type Person } from 'friend-slop-engine/people';
 import { garden } from './garden.ts';
 import { rules, type Act, type Event, type GardenWorld } from './rules.ts';
 import { SOLIDS, SPOTS } from './world.ts';
+
+/** Who plays whom, by number. More of them: any name in CAST, a description of your own, or a number for a stranger. */
+export const CREW = CAST_NAMES.slice(0, rules.most);
+export const coat = (id: number) => CAST[CREW[id % CREW.length]].top?.color ?? '#888888';
 
 export type Game = Session<GardenWorld, Act, Event>;
 
@@ -29,7 +33,7 @@ export class View {
   onStep?: (at: Body, own: boolean, landed: boolean) => void;
   private game?: Game;
   private camera: ThirdPerson;
-  private figures = new Map<number, Figure>();
+  private people: Person[];
   private stars: Herd;
   private particles = new Particles(600);
   private at = new THREE.Matrix4();
@@ -47,14 +51,16 @@ export class View {
     this.stars = new Herd([{ meshes: stars, until: 200 }]);
     stage.scene.add(...stars, this.particles.mesh);
     // Everybody who may ever come is built now. Making them later would stop the picture for a moment.
-    for (let id = 0; id < (rules.most ?? 8); id++) {
-      const figure = new Figure(id);
-      figure.onStep = () => this.step(id, false);
-      figure.onLand = () => this.step(id, true);
-      figure.group.visible = false;
-      stage.scene.add(figure.group);
-      this.figures.set(id, figure);
-    }
+    const people = new People(stage);
+    this.people = CREW.map((who, id) => {
+      const person = people.add(who);
+      person.stand((x, z, y) => SOLIDS.floor(x, z, y));
+      person.onStep = () => this.step(id, false);
+      person.onLand = () => this.step(id, true);
+      person.group.visible = false;
+      stage.scene.add(person.group);
+      return person;
+    });
     this.camera = new ThirdPerson(stage.camera, { solids: SOLIDS, distance: 4.6, height: 1.45, side: 0.35 });
   }
 
@@ -62,16 +68,16 @@ export class View {
     const { stars, at } = this;
     this.time += dt;
     this.game = game;
-    for (const [id, figure] of this.figures) {
+    this.people.forEach((person, id) => {
       const pose = game?.poses.get(id);
-      figure.group.visible = !!pose && !!game!.world.players.find((p) => p.id === id)?.here;
-      if (pose && figure.group.visible) figure.pose(pose, dt);
-    }
+      person.group.visible = !!pose && !!game!.world.players.find((p) => p.id === id)?.here;
+      if (pose && person.group.visible) person.update(pose, dt);
+    });
     const me = game?.poses.get(game.me);
     if (me) {
       this.camera.update(me, controls, dt);
       // With its back to a wall the camera comes so near that it would look into the head.
-      if (this.camera.inside) this.figures.get(game!.me)!.group.visible = false;
+      if (this.camera.inside) this.people[game!.me].group.visible = false;
     }
     else this.rest();
 
@@ -109,7 +115,8 @@ export class View {
   }
 
   event(e: Event): void {
-    if (e.k !== 'star') return;
+    if (e.k !== 'star') { for (const person of this.people) person.do(e.won ? 'cheer' : 'sulk'); return; }
+    this.people[e.id].feel('joy', 2);
     const [x, y, z] = SPOTS[e.spot];
     this.particles.burst(SPARK, { x, y: y + 1, z }, 26, 4, 1.5);
   }

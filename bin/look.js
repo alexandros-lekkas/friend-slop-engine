@@ -17,6 +17,7 @@ export async function look(argv) {
     const errors = [];
     const { page } = await open(browser, withQuery(opt.url ?? server.url, { test: true, ...Object.fromEntries(new URLSearchParams(opt.query ?? '')) }), { phone: opt.phone, errors });
     await ready(page, errors);
+    await page.evaluate(() => window.engine.people?.ready());
     if (opt.quality) await page.evaluate((q) => window.engine.stage.quality.choose(q), opt.quality);
     const names = await page.evaluate(() => Object.keys(window.engine.shots ?? {}));
     const want = opt.shots?.split(',') ?? (names.length ? names : ['now']);
@@ -27,6 +28,8 @@ export async function look(argv) {
       await page.evaluate((n) => window.engine.shots?.[n]?.(), name);
       // Level of detail, shadows and exposure need a moment after a jump.
       await page.waitForTimeout(700);
+      // Whoever is in sight is made finer now.
+      await page.evaluate(() => window.engine.people?.ready('fine'));
       const numbers = await measure(page, 1.5);
       const file = join(folder, `${name}${opt.phone ? '-phone' : ''}${opt.quality ? `-${opt.quality}` : ''}.png`);
       await page.screenshot({ path: file });

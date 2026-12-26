@@ -24,6 +24,7 @@ export default defineConfig({ plugins: [engine()] });
 ```ts
 import { Controls, Kit, Solids, Stage, ThirdPerson, buttons, newBody, walk } from 'friend-slop-engine';
 import { sky } from 'friend-slop-engine/look';
+import { People } from 'friend-slop-engine/people';
 
 const canvas = document.querySelector('canvas')!;
 const stage = new Stage(canvas, { fov: 60 });
@@ -40,14 +41,14 @@ const controls = new Controls(canvas, keys);
 canvas.onclick = () => void controls.lock();
 
 const me = newBody(0, 0, 0, 0);
-const figure = new Kit().pill('satin', 0x2f6f8f, 0.35, 0.9, { y: 0.8 }).build();
-stage.scene.add(figure);
+const figure = new People(stage).add('jogger');
+stage.scene.add(figure.group);
 const camera = new ThirdPerson(stage.camera, { solids });
 
 await stage.warm();
 stage.run({
   tick: () => walk(me, controls.read(), solids, { speed: 4.5, sprint: 7, jump: 1.2, buttons: keys }),
-  frame: (_alpha, dt) => { figure.position.set(me.x, me.y, me.z); camera.update(me, controls, dt); },
+  frame: (_alpha, dt) => { figure.update(me, dt); camera.update(me, controls, dt); },
 });
 ```
 
@@ -147,6 +148,40 @@ Without a server:
 - `Voice` plays friends' voices, at their place in the world if you like.
 - The host can cheat, because the game runs on their machine. For prizes or strangers you need a server of your own.
 
+## People
+
+Whole people, sculpted while the game loads: bodies, clothes, faces, steps, emotes and your own hands. No files, nothing to draw.
+
+```ts
+import { Solids, Stage, newBody } from 'friend-slop-engine';
+import { People, type Looks } from 'friend-slop-engine/people';
+import * as THREE from 'three';
+
+const stage = new Stage(document.querySelector('canvas')!), solids = new Solids(), body = newBody(0, 0, 0, 0);
+const people = new People(stage);
+const chef: Looks = { build: 'stout', skin: '#c98f6b', hair: { kind: 'bun', color: '#3a2a22' }, beard: 'moustache', top: { kind: 'shirt', color: '#f4f1ea', print: 'stripes' }, bottom: { kind: 'trousers' }, shoes: { kind: 'walkers' } };
+const [sam, cook, stranger] = [people.add('sailor'), people.add(chef), people.add(42)];  // the cast, a description, a number
+stage.scene.add(sam.group, cook.group, stranger.group);
+sam.stand((x, z, y) => solids.floor(x, z, y));      // feet find stairs and slopes
+sam.onStep = () => { /* a sound */ };
+
+const frame = (dt: number) => sam.update(body, dt);  // all it takes: they walk, run, jump, crouch, slide and land
+sam.do('wave');                                      // any ACT_NAMES; `sit` and `dance` go on until sam.stop()
+sam.feel('joy', 2);                                  // any FEELING_NAMES, for two seconds
+sam.look = { x: 0, y: 1.4, z: 5 };                   // a place to look at, undefined for ahead
+sam.talks = 0.6;                                     // the mouth moves; give it the loudness from Voice
+sam.hold(new THREE.Mesh(), 'both');                  // or 'hand', 'low', 'over'; sam.hold() gives it back
+sam.sit = 0.45;                                      // on a seat this high, undefined to get up
+sam.down = true;                                     // falls over, and gets up when it is false
+sam.eyes(stage.camera);                              // first person: no head, and sleeves and hands before the camera
+```
+
+- `npx slop people` saves pictures of the whole cast, every emote, every movement, every face and thirty strangers. `--who 42,sailor` shows only those.
+- Whoever aims or strafes needs `faces = 'look'`: then the body keeps facing where it looks. A name goes at `person.top`, a camera at `person.eye`.
+- Add everybody before `stage.warm()` and switch `group.visible`; `wear(who)` changes clothes. A new body takes a second to appear and three to be fine, off the page. In a build it is kept for the next visit. `await people.ready()` if nobody may be missing.
+- `WARDROBE` lists every build, hair, garment and print; a wrong name fails with the right ones. `manner` in a description says how somebody gestures.
+- What is held is moved by the person until you take it back. Its size is measured when it is taken.
+
 ## Looks
 
 ```ts
@@ -195,4 +230,4 @@ A game without board or log, and alone or with `{ server: false }`, is only file
 
 ## Looking at the result
 
-With `?test` in the address, `window.engine` has `stage`, `controls`, `session` and `shots`, and keys work without a mouse lock. Name viewpoints with `expose({ shots: { gate: () => { … } } })`, and `npx slop look` takes a picture of each. Open the pictures: numbers do not show that a wall is missing.
+With `?test` in the address, `window.engine` has `stage`, `controls`, `session`, `people` and `shots`, and keys work without a mouse lock. Name viewpoints with `expose({ shots: { gate: () => { … } } })`, and `npx slop look` takes a picture of each. `npx slop people` does the same for the people. Open the pictures: numbers do not show that a wall is missing.

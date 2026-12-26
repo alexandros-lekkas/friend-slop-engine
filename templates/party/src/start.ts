@@ -4,7 +4,7 @@ import './party.css';
 import { solo, testing, expose } from 'friend-slop-engine';
 import { Room, Voice, cleanCode, type Closed } from 'friend-slop-engine/party';
 import { button, slider } from 'friend-slop-engine/ui';
-import { LOOKS } from './figure.ts';
+import { coat } from './view.ts';
 import type { Page } from './main.ts';
 import { server } from './server.ts';
 import { rules, type Act, type Event, type GardenWorld } from './rules.ts';
@@ -100,7 +100,7 @@ export function start({ play, stage, controls, sound, settings, extra }: Page): 
     shown = key;
     $('who').replaceChildren(...session.world.players.filter((p) => p.here).map((p) => {
       const li = document.createElement('li'), dot = document.createElement('i');
-      dot.style.setProperty('--coat', `#${LOOKS[p.id % LOOKS.length][0].toString(16).padStart(6, '0')}`);
+      dot.style.setProperty('--coat', coat(p.id));
       li.classList.toggle('talks', !!talking?.has(p.id));
       li.append(dot, `${p.name} ${p.found || ''}`);
       return li;

@@ -9,8 +9,7 @@ A browser game: Three.js, TypeScript and Vite on the engine `friend-slop-engine`
 | `src/rules.ts` | The game itself: world, players, what counts, when it ends. No page, no Three.js, no clock. Tested in `test/`. |
 | `src/world.ts` | Where things stand, and what bodies bump into. Numbers only. |
 | `src/garden.ts` | The shapes of what stands still, built with `Kit`. |
-| `src/figure.ts` | A player's body and how it moves. |
-| `src/view.ts` | Everything seen: light, sky, camera, people, sparkle. Reads the session, never changes it. |
+| `src/view.ts` | Everything seen: light, sky, camera, who plays whom (`CREW`), sparkle. Reads the session, never changes it. |
 | `src/sounds.worker.ts`, `src/sounds.ts` | How sounds are made, and when they are heard. |
 | `src/main.ts` | Puts the parts together: keys, menu, clock, numbers on the screen. |
 | `src/start.ts` | How a game begins. |
@@ -21,6 +20,7 @@ A new thing in the game usually means: a rule and a test, then its shape, then i
 
 - `npm run dev`, `npm test`, `npm run build` (checks types too), `npm run preview`.
 - `npx slop look`: goes to every viewpoint in Chrome, saves pictures in `.shots`, prints frame rate, draw calls and errors, and fails on an error. `--phone`, `--quality low`, `--shots gate`, `--built` (the build, under its live headers), `--json`.
+- `npx slop people`: everybody in the cast, every emote and every face in pictures.
 - `npx slop bench --without still`: what a part of the engine is worth here.
 - `npx slop add party` or `add cloudflare`: multiplayer, hosting. It never overwrites a file you changed.
 
@@ -52,3 +52,7 @@ With `?test` in the address, `window.engine` has `stage`, `controls`, `session` 
 ## On the screen
 
 As few words as possible, one accent colour (`--ui-accent`), inline SVG for icons, room for a phone's corners.
+
+## The engine gets better too
+
+Before you build something general, look whether the engine has it. What another game would want as it is belongs in the engine, not here: if you have its working copy, its `AGENTS.md` says how; if not, open an issue on its GitHub page. When a newer release is out, read its notes, raise the version and run the checks.

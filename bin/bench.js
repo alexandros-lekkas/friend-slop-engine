@@ -23,10 +23,12 @@ export async function bench(argv) {
     const run = async (kind) => {
       const { page, context } = await open(browser, withQuery(opt.url ?? server.url, { test: true, ...(kind === 'without' && { without }) }), { phone: opt.phone, errors });
       await ready(page, errors);
+      await page.evaluate(() => window.engine.people?.ready());
       gpu ??= await card(page);
       shot ??= await page.evaluate(() => Object.keys(window.engine.shots ?? {})[0]);
       await page.evaluate((n) => window.engine.shots?.[n]?.(), shot);
       await page.waitForTimeout(1000);
+      await page.evaluate(() => window.engine.people?.ready('fine'));
       runs[kind].push(await measure(page, seconds));
       await context.close();
     };

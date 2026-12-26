@@ -22,6 +22,7 @@ npx $ENGINE new my-game --party --cloudflare  # with a server of your own, also 
 
 - **Speed.** `stage.still(world)` merges, instances, hides and simplifies everything that does not move. A test town of 7,729 meshes goes from 4,349 draw calls to 100. Resolution, shadows and distance follow what the machine can do.
 - **No stutter at the start.** Shaders, pictures and shapes reach the graphics card behind the loading bar.
+- **People.** `people.add('sailor')` gives a whole person: clothes, a face, steps that do not slide, twenty emotes, things to carry, and hands for first person. Fourteen to choose from, any you describe, or a new one for every number. Sculpted by code while the game loads.
 - **Controls.** One list of buttons for keyboard, mouse, gamepad and touch. Walking, jumping, stairs and walls. First person, third person and chase cameras.
 - **Friends.** Browsers talk to each other directly, with no server at all if you like: the built files work on any static host. One player's browser hosts; if it leaves, another goes on. You write the rules once, and they run alone or together.
 - **Sound and light.** Footsteps, engines, music and weather made in code, so nothing is downloaded. Skies for any hour, rain, water, bloom.
@@ -34,6 +35,7 @@ It is still Three.js. `stage.scene`, `stage.camera` and `stage.renderer` are the
 Each new game has an `AGENTS.md` that says where things go and how to check them.
 
 - `npx slop look` walks to every viewpoint in Chrome, saves pictures and prints frame rate, draw calls and errors.
+- `npx slop people` shows the whole cast, every emote and every face in pictures.
 - `npx slop bench --without still` measures what a part is worth in your game.
 - `npx slop party` lets two browsers play together, then takes the host away.
 
@@ -56,7 +58,7 @@ The [guide](docs/guide.md) shows each one.
 
 ## Good to know
 
-- Version 0.3: names may still change.
+- Version 0.4: names may still change.
 - Tested in Chrome on Linux. Safari, Firefox and real phones have not been checked yet.
 - Some players cannot reach each other directly, mostly on mobile data. They need a TURN relay, which Cloudflare may charge for, so it is off until you switch it on.
 - Without a server, friends find each other over public relays that other people run. Those see that somebody meets, not the game.

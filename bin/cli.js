@@ -11,16 +11,19 @@ const HELP = `${own.name} ${own.version}
   bench              speed with and without one part of the engine
                      --without still,lod,shadow,settle,warm,governor --shot <name> --rounds 3 --seconds 3 --phone --dev --url <address>
   party              two browsers play together, and the host leaves        --crash --built --url <address> --key w
+  people             pictures of the whole cast, every emote, movement and face, and thirty strangers
+                     cast acts moves faces strangers --who sailor,7 --seed 100 --quality low
   help
 
-look, bench, party, new and add print JSON with --json, and end with 1 when something is wrong.
-look saves its pictures in .shots. --built looks at a build, under the headers it will have when it is live.`;
+look, bench, party, people, new and add print JSON with --json, and end with 1 when something is wrong.
+look and people save their pictures in .shots. --built looks at a build, under the headers it will have when it is live.`;
 
 const COMMANDS = {
   new: async () => (await import('./new.js')).make,
   add: async () => (await import('./new.js')).add,
   look: async () => (await import('./look.js')).look,
   bench: async () => (await import('./bench.js')).bench,
+  people: async () => (await import('./people.js')).people,
   party: async () => (await import('./party.js')).party,
 };
 
