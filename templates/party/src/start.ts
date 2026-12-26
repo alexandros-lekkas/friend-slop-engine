@@ -1,9 +1,9 @@
 // How a game with friends begins: a name, then a room of one's own or a friend's, by link or by code.
 // The room calls `start` again when the host has left and somebody else goes on: the same game, another session.
 import './party.css';
-import { solo, testing, expose } from 'three-speedrun';
-import { Room, Voice, cleanCode, type Closed } from 'three-speedrun/party';
-import { button, slider } from 'three-speedrun/ui';
+import { solo, testing, expose } from 'friend-slop-engine';
+import { Room, Voice, cleanCode, type Closed } from 'friend-slop-engine/party';
+import { button, slider } from 'friend-slop-engine/ui';
 import { LOOKS } from './figure.ts';
 import type { Page } from './main.ts';
 import { rules, type Act, type Event, type GardenWorld } from './rules.ts';

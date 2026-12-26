@@ -1,9 +1,9 @@
-# three-speedrun
+# friend-slop-engine
 
-An extension of [Three.js](https://threejs.org) for making browser games fast, and making them run fast.
+An extension of [Three.js](https://threejs.org) for making friend-slop: small, silly browser games that friends join by link. Fast to make, and fast to run.
 
 ```sh
-npx https://github.com/alexandros-lekkas/three-speedrun/releases/latest/download/three-speedrun.tgz new my-game
+npx https://github.com/alexandros-lekkas/friend-slop-engine/releases/latest/download/friend-slop-engine.tgz new my-game
 cd my-game
 npm run dev
 ```
@@ -13,7 +13,7 @@ That is a whole game: a garden at sunset, a player who walks, runs and jumps, a 
 ![The game you start from](docs/start.jpg)
 
 ```sh
-ENGINE=https://github.com/alexandros-lekkas/three-speedrun/releases/latest/download/three-speedrun.tgz
+ENGINE=https://github.com/alexandros-lekkas/friend-slop-engine/releases/latest/download/friend-slop-engine.tgz
 npx $ENGINE new my-game --party               # friends join by link
 npx $ENGINE new my-game --party --cloudflare  # and it is ready to host for free
 ```
@@ -33,9 +33,9 @@ It is still Three.js. `stage.scene`, `stage.camera` and `stage.renderer` are the
 
 Each new game has an `AGENTS.md` that says where things go and how to check them.
 
-- `npx speedrun look` walks to every viewpoint in Chrome, saves pictures and prints frame rate, draw calls and errors.
-- `npx speedrun bench --without still` measures what a part is worth in your game.
-- `npx speedrun party` lets two browsers play together, then takes the host away.
+- `npx slop look` walks to every viewpoint in Chrome, saves pictures and prints frame rate, draw calls and errors.
+- `npx slop bench --without still` measures what a part is worth in your game.
+- `npx slop party` lets two browsers play together, then takes the host away.
 
 All of them print JSON with `--json`.
 
@@ -43,20 +43,20 @@ All of them print JSON with `--json`.
 
 | Import | What |
 |---|---|
-| `three-speedrun` | stage, quality, batching, building kit, particles, controls, walking, cameras, rules and the solo session |
-| `three-speedrun/look` | sky, post-processing, weather, water |
-| `three-speedrun/sound` | sounds, music, engines, footsteps |
-| `three-speedrun/ui` | menu, settings, loading bar, key hints |
-| `three-speedrun/party` | rooms and voices, loaded only by games that use them |
-| `three-speedrun/cloud` | leaderboard and play log, browser side |
-| `three-speedrun/worker` | the Cloudflare Worker |
-| `three-speedrun/vite` | the Vite plugin |
+| `friend-slop-engine` | stage, quality, batching, building kit, particles, controls, walking, cameras, rules and the solo session |
+| `friend-slop-engine/look` | sky, post-processing, weather, water |
+| `friend-slop-engine/sound` | sounds, music, engines, footsteps |
+| `friend-slop-engine/ui` | menu, settings, loading bar, key hints |
+| `friend-slop-engine/party` | rooms and voices, loaded only by games that use them |
+| `friend-slop-engine/cloud` | leaderboard and play log, browser side |
+| `friend-slop-engine/worker` | the Cloudflare Worker |
+| `friend-slop-engine/vite` | the Vite plugin |
 
 The [guide](docs/guide.md) shows each one.
 
 ## Good to know
 
-- Version 0.1: names may still change.
+- Version 0.2: names may still change.
 - Tested in Chrome on Linux. Safari, Firefox and real phones have not been checked yet.
 - Some players cannot reach each other directly, mostly on mobile data. They need a relay, which Cloudflare may charge for, so it is off until you switch it on.
 - Needs Node 22 or newer, Three.js 0.187 or newer and Vite 8.

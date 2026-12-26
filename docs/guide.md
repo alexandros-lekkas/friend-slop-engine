@@ -1,20 +1,20 @@
 # Guide
 
-For people and coding agents who make a game with `three-speedrun`. Every type in the package has comments; this says how the parts belong together.
+For people and coding agents who make a game with `friend-slop-engine`. Every type in the package has comments; this says how the parts belong together.
 
 ## Start
 
 ```sh
-npx https://github.com/alexandros-lekkas/three-speedrun/releases/latest/download/three-speedrun.tgz new my-game
+npx https://github.com/alexandros-lekkas/friend-slop-engine/releases/latest/download/friend-slop-engine.tgz new my-game
 # add --party for friends, --cloudflare for hosting
-npx speedrun add party                  # later, in a game that exists
+npx slop add party                  # later, in a game that exists
 ```
 
-In a project of your own: `npm install https://github.com/alexandros-lekkas/three-speedrun/releases/latest/download/three-speedrun.tgz three`, and in `vite.config.ts`:
+In a project of your own: `npm install https://github.com/alexandros-lekkas/friend-slop-engine/releases/latest/download/friend-slop-engine.tgz three`, and in `vite.config.ts`:
 
 ```ts
 import { defineConfig } from 'vite';
-import { engine } from 'three-speedrun/vite';
+import { engine } from 'friend-slop-engine/vite';
 
 export default defineConfig({ plugins: [engine()] });
 ```
@@ -22,8 +22,8 @@ export default defineConfig({ plugins: [engine()] });
 ## The smallest game
 
 ```ts
-import { Controls, Kit, Solids, Stage, ThirdPerson, buttons, newBody, walk } from 'three-speedrun';
-import { sky } from 'three-speedrun/look';
+import { Controls, Kit, Solids, Stage, ThirdPerson, buttons, newBody, walk } from 'friend-slop-engine';
+import { sky } from 'friend-slop-engine/look';
 
 const canvas = document.querySelector('canvas')!;
 const stage = new Stage(canvas, { fov: 60 });
@@ -61,7 +61,7 @@ stage.run({
 4. **Quality** follows the machine. `stage.quality.now` has `reach` (distance), `density` (how much of what is only pretty) and `few` (true on weak machines). Use them in what you add.
 5. **Nothing new after loading.** Adding a light or a material makes shaders, and the picture stops. Build it before `stage.warm()` and switch `visible`. Make no objects or arrays in `tick` and `frame`.
 
-Measure instead of guessing: `npx speedrun bench --without still`, or `lod`, `shadow`, `settle`, `warm`, `governor`. Times mean something only on a quiet machine with a graphics card; draw calls and triangles always do.
+Measure instead of guessing: `npx slop bench --without still`, or `lod`, `shadow`, `settle`, `warm`, `governor`. Times mean something only on a quiet machine with a graphics card; draw calls and triangles always do.
 
 ## Controls, bodies and walls
 
@@ -76,7 +76,7 @@ Measure instead of guessing: `npx speedrun bench --without still`, or `lod`, `sh
 Keep the game apart from the picture:
 
 ```ts
-import { TICK, newBody, solo, walk, Solids, type Input, type Player, type Rules, type World } from 'three-speedrun';
+import { TICK, newBody, solo, walk, Solids, type Input, type Player, type Rules, type World } from 'friend-slop-engine';
 
 interface Tag extends World { it: number }
 const solids = new Solids();
@@ -110,8 +110,8 @@ In `tick`: `session.tick(controls.read())`, then handle `session.take()` for sou
 ## Friends
 
 ```ts
-import { Room } from 'three-speedrun/party';
-import type { Rules, Session, World } from 'three-speedrun';
+import { Room } from 'friend-slop-engine/party';
+import type { Rules, Session, World } from 'friend-slop-engine';
 
 declare const rules: Rules<World, unknown, unknown>;
 let session: Session<World, unknown, unknown> | undefined;
@@ -136,8 +136,8 @@ Set `engine({ party: true })` in the Vite config, and rooms work in `npm run dev
 ## Looks
 
 ```ts
-import { Stage } from 'three-speedrun';
-import { post, sky, water, weather } from 'three-speedrun/look';
+import { Stage } from 'friend-slop-engine';
+import { post, sky, water, weather } from 'friend-slop-engine/look';
 
 const stage = new Stage(document.querySelector('canvas')!, { antialias: false });
 const air = sky(stage, { time: 'day', clouds: 0.4 });
@@ -156,7 +156,7 @@ Call `sky` and `post` before the first frame. Give the stage `antialias: false` 
 Sounds are made in code by a worker. `sounds.worker.ts`:
 
 ```ts
-import { PRESETS, preset, serve } from 'three-speedrun/sound-worker';
+import { PRESETS, preset, serve } from 'friend-slop-engine/sound-worker';
 
 serve({ click: PRESETS.click, step: preset.step({ ground: 'grass' }), coin: preset.pickup({ lufs: -20 }) });
 ```
@@ -164,7 +164,7 @@ serve({ click: PRESETS.click, step: preset.step({ ground: 'grass' }), coin: pres
 In the page:
 
 ```ts
-import { Sound } from 'three-speedrun/sound';
+import { Sound } from 'friend-slop-engine/sound';
 
 const sound = new Sound({ worker: () => new Worker(new URL('./sounds.worker.ts', import.meta.url), { type: 'module' }) });
 sound.play('coin', { at: { x: 3, y: 1, z: 0 } });
@@ -175,10 +175,10 @@ Browsers allow sound only after a click or a key: call `sound.resume()` there. `
 
 ## Hosting
 
-`npx speedrun add cloudflare` writes a `worker.js`, its config and a README with every step. Rooms, a leaderboard and the play log fit in Cloudflare's free plan (100,000 requests a day; the files of the game are not counted). The relay for players who cannot reach each other directly may cost money, so it is off.
+`npx slop add cloudflare` writes a `worker.js`, its config and a README with every step. Rooms, a leaderboard and the play log fit in Cloudflare's free plan (100,000 requests a day; the files of the game are not counted). The relay for players who cannot reach each other directly may cost money, so it is off.
 
 A game without rooms, board or log is only files: put `dist` anywhere.
 
 ## Looking at the result
 
-With `?test` in the address, `window.engine` has `stage`, `controls`, `session` and `shots`, and keys work without a mouse lock. Name viewpoints with `expose({ shots: { gate: () => { … } } })`, and `npx speedrun look` takes a picture of each. Open the pictures: numbers do not show that a wall is missing.
+With `?test` in the address, `window.engine` has `stage`, `controls`, `session` and `shots`, and keys work without a mouse lock. Name viewpoints with `expose({ shots: { gate: () => { … } } })`, and `npx slop look` takes a picture of each. Open the pictures: numbers do not show that a wall is missing.

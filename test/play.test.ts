@@ -391,6 +391,34 @@ describe('feel', () => {
       expect(await started).toBe(true);
       for (let i = 0; i < 60; i++) tilt.steer(1 / 60);
       expect(tilt.steer(1 / 60)).toBeCloseTo(1, 2);
+      expect(tilt.held).toBe(true);
+      // Both ways on its side, leaned back: level is 0 and clockwise is right, also when an iPhone tells the same pose the other way round.
+      const pose = (turn: number, lean: number) => {
+        const [t, l] = [(turn * Math.PI) / 180, (lean * Math.PI) / 180], beta = Math.asin(Math.cos(t) * Math.cos(l));
+        return { beta: (beta * 180) / Math.PI, gamma: (Math.asin(Math.max(-1, Math.min(1, (Math.sin(t) * Math.cos(l)) / Math.cos(beta)))) * 180) / Math.PI };
+      };
+      for (const lean of [0, 30, 50]) for (const side of [90, 270]) for (const more of [-12, 0, 12]) {
+        const p = pose(more - side, lean);
+        expect(feel.tiltAngle(p.beta, p.gamma, side)).toBeCloseTo(more, 5);
+        expect(feel.tiltAngle(180 - p.beta, -p.gamma, side)).toBeCloseTo(more, 5);
+      }
+      // A turn of 10 degrees arrives within 50 ms; the shake of a still hand is cut to less than half.
+      tilt.stop();
+      const again = tilt.start(), hold = (turn: number) => page.dispatchEvent(Object.assign(new Event('deviceorientation'), pose(turn - 90, 30)));
+      await Promise.resolve();
+      hold(10);
+      await again;
+      for (let i = 0; i < 2; i++) tilt.steer(1 / 60);
+      expect(tilt.steer(1 / 60)).toBeGreaterThan(0.9 * feel.tiltSteer(10));
+      let [low, high] = [1, -1];
+      for (let i = 0; i < 300; i++) {
+        hold(5 + 0.6 * Math.sin((i / 60) * 54));
+        const x = tilt.steer(1 / 60);
+        if (i > 60) [low, high] = [Math.min(low, x), Math.max(high, x)];
+      }
+      expect(high - low).toBeLessThan(0.45 * (feel.tiltSteer(5.6) - feel.tiltSteer(4.4)));
+      page.dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: 0, gamma: 0 }));
+      expect(tilt.held).toBe(false);
       tilt.stop();
     } finally {
       for (const [k, d] of had) if (d) Object.defineProperty(g, k, d); else delete g[k];
@@ -631,5 +659,27 @@ describe('tape', () => {
     expect(() => Tape.from(new Uint8Array(20))).toThrow(/no tape/);
     expect(() => Tape.from(t.bytes().slice(0, -1))).toThrow(/cut off|damaged/);
     expect(() => t.add(go(NaN, 0))).toThrow(/mx/);
+  });
+});
+
+describe('a thumb near the rim of the glass', () => {
+  const at = (x: number, y: number) => { const s = new feel.ThumbStick(); Object.assign(s, { wide: 390, tall: 844 }); s.land(x, y); return s; };
+  it('stands still where it lands, and goes where it is pushed', () => {
+    const s = at(12, 830);
+    expect([s.x, s.y, s.rim]).toEqual([0, 0, false]);
+    s.steer(12, 818);
+    expect(s.x).toBeCloseTo(0);
+    expect(s.y).toBeLessThan(0);
+  });
+  it('can still walk and run towards the rim', () => {
+    const s = at(24, 600);
+    s.steer(1, 600);
+    expect(s.x).toBeCloseTo(-1);
+    expect(s.rim).toBe(true);
+    // The other way there is room, and the push is as long as ever.
+    const other = at(24, 600);
+    other.steer(24 + 23, 600);
+    expect(other.x).toBeLessThan(0.6);
+    expect(other.rim).toBe(false);
   });
 });

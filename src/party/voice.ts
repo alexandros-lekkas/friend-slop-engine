@@ -17,7 +17,7 @@ export interface VoiceOptions {
 }
 interface Friend {
   tag: HTMLAudioElement; source: MediaStreamAudioSourceNode; tap: AnalyserNode; tune: BiquadFilterNode; gain: GainNode; pan?: StereoPannerNode;
-  mouth: Mouth; on: boolean; heardAt: number; silenced: boolean; toldAt: number;
+  mouth: Mouth; on: boolean; heardAt: number; toldAt: number;
 }
 
 /** As loud as a good microphone hears somebody who talks. */
@@ -78,6 +78,10 @@ export class Voice {
   /** Why there is no microphone. Others can still be heard. */
   problem: '' | 'refused' | 'missing' = '';
   muted = false;
+  /** How loud everybody else is, 0 to 1. For the settings. */
+  volume = 1;
+  /** Whom I do not want to hear. See silence(). */
+  readonly quiet: ReadonlySet<number> = new Set<number>();
   private ctx: AudioContext;
   private options: VoiceOptions;
   private out: AudioNode | ((id: number) => AudioNode);
@@ -195,8 +199,7 @@ export class Voice {
   /** For Room's `stream`. */
   add(id: number, stream: MediaStream): void {
     if (this.closed || !stream.getAudioTracks().length) return;
-    const silenced = this.friends.get(id)?.silenced ?? false;
-    this.drop(id);
+    this.cut(id);
     // Chrome gives Web Audio nothing from a friend unless an element plays the stream too. It stays silent.
     const tag = new Audio();
     tag.muted = true;
@@ -210,20 +213,25 @@ export class Voice {
     tune.connect(gain);
     if (typeof this.out === 'function') gain.connect(this.out(id));
     else gain.connect(pan!).connect(this.out);
-    this.friends.set(id, { tag, source, tap, tune, gain, pan, mouth: new Mouth(), on: false, heardAt: 0, silenced, toldAt: 0 });
+    this.friends.set(id, { tag, source, tap, tune, gain, pan, mouth: new Mouth(), on: false, heardAt: 0, toldAt: 0 });
   }
   /** For Room's `gone`. */
   drop(id: number): void {
+    this.silence(id, false);
+    this.cut(id);
+  }
+  private cut(id: number): void {
     const f = this.friends.get(id);
     if (!f) return;
     for (const node of [f.source, f.tap, f.tune, f.gain, f.pan]) node?.disconnect();
     f.tag.srcObject = null;
     this.friends.delete(id);
   }
-  /** I do not want to hear this one. They are not told. */
+  /** I do not want to hear this one, also if they turn on their microphone later. They are not told. It ends when they leave: somebody else may get the seat. */
   silence(id: number, on: boolean): void {
-    const f = this.friends.get(id);
-    if (f) f.silenced = on;
+    const quiet = this.quiet as Set<number>;
+    if (on) quiet.add(id);
+    else quiet.delete(id);
   }
 
   /** Puts every voice where its player stands. Returns who is talking and how loud, 0 to 1. Without a pose for me, all are equally loud. */
@@ -242,7 +250,7 @@ export class Voice {
     for (const [id, f] of this.friends) {
       const p = poses.get(id);
       const { gain, pan } = !ear ? { gain: 0.7, pan: 0 } : p ? placed(ear, p, near, far) : { gain: 0, pan: 0 };
-      const loud = f.silenced ? 0 : gain;
+      const loud = this.quiet.has(id) ? 0 : gain * this.volume;
       // Nothing is sent to anybody too far away. It starts a little before they could hear it, so that no word loses its beginning.
       if (ear && p) this.room?.speakTo?.(id, Math.hypot(p.x - ear.x, (p.y - ear.y) * 1.5, p.z - ear.z) < far + 3);
       if (loud > 0) f.heardAt = now;

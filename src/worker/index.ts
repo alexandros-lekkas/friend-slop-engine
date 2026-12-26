@@ -1,8 +1,8 @@
 /**
  * The Cloudflare side of a game: static files, and what little it needs of a server. Runs on the Workers Free plan.
  *
- *   export { PartyRoom, Desk } from 'three-speedrun/worker';
- *   import { serve } from 'three-speedrun/worker';
+ *   export { PartyRoom, Desk } from 'friend-slop-engine/worker';
+ *   import { serve } from 'friend-slop-engine/worker';
  *   export default serve({ party: true });
  */
 import { boardDoor, boardOptions, type BoardOptions } from './board.ts';

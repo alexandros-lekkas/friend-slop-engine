@@ -319,6 +319,36 @@ describe('kit', () => {
     const p = drawn(matte).slice(-3), mid = p[0].clone().sub(new THREE.Vector3(1, 2, 0));
     if (signed(p).length() > 1e-9) expect(signed(p).dot(mid)).toBeGreaterThan(0);
   });
+  it('lays a picture over parts in metres, along a plank', () => {
+    expect(() => finishes({ bark: { make: () => new THREE.MeshStandardMaterial({ vertexColors: true }), repeat: 0 } })).toThrow(/metres/);
+    finishes({ oak: { make: () => new THREE.MeshStandardMaterial({ vertexColors: true }), repeat: 0.5, along: true } });
+    // Two metres of plank, one lying along z and one standing. Both are four repeats long and none wider than its side.
+    for (const [w, h, d] of [[0.1, 0.2, 2], [0.1, 2, 0.2]]) {
+      const { uv, position } = (new Kit().box('oak', 0xffffff, w, h, d, {}, 0).build().children[0] as THREE.Mesh).geometry.attributes;
+      const long = d === 2 ? 2 : 1;
+      let [low, high] = [Infinity, -Infinity];
+      for (let i = 0; i < uv.count; i++) {
+        low = Math.min(low, uv.getX(i));
+        high = Math.max(high, uv.getX(i));
+        if (Math.abs(uv.getX(i)) > 0.5) expect(uv.getX(i)).toBeCloseTo(position.getComponent(i, long) / 0.5);
+        expect(Math.abs(uv.getY(i))).toBeLessThanOrEqual(0.2 + 1e-6);
+      }
+      expect(high - low).toBeCloseTo(4);
+    }
+    // Together with other parts, and turned.
+    const { uv } = (new Kit().ball('oak', 0, 1).box('oak', 0, 1, 1, 1, { rx: 1 }).build().children[0] as THREE.Mesh).geometry.attributes;
+    expect([...uv.array].every(Number.isFinite)).toBe(true);
+  });
+  it('builds coarser for weak phones, and glass throws no shadow', () => {
+    const build = () => new Kit().tube('matte', 0, 1, 1, 1).ball('matte', 0, 1).box('matte', 0, 0.1, 0.1, 0.1).build().children[0] as THREE.Mesh;
+    const fine = build().geometry.index!.count;
+    Kit.coarse = true;
+    const coarse = build().geometry.index!.count;
+    Kit.coarse = false;
+    expect(coarse).toBeLessThan(fine * 0.5);
+    finishes({ pane: () => new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.5 }) });
+    expect(new Kit().box('pane', 0, 1, 1, 1).build().children[0].castShadow).toBe(false);
+  });
   it('takes finishes of the game, and says what is wrong', () => {
     expect(() => new Kit().box('jelly', 0, 1, 1, 1).build()).toThrow(/finishes/);
     finishes({ jelly: () => new THREE.MeshPhysicalMaterial({ vertexColors: true }) });

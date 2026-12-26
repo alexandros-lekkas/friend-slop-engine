@@ -1,6 +1,6 @@
 # {{title}}
 
-A browser game: Three.js, TypeScript and Vite on the engine `three-speedrun`. Its guide is `node_modules/three-speedrun/docs/guide.md`, and every type in it has comments.
+A browser game: Three.js, TypeScript and Vite on the engine `friend-slop-engine`. Its guide is `node_modules/friend-slop-engine/docs/guide.md`, and every type in it has comments.
 
 ## Where things go
 
@@ -20,14 +20,14 @@ A new thing in the game usually means: a rule and a test, then its shape, then i
 ## Commands
 
 - `npm run dev`, `npm test`, `npm run build` (checks types too), `npm run preview`.
-- `npx speedrun look`: goes to every viewpoint in Chrome, saves pictures in `.shots`, prints frame rate, draw calls and errors, and fails on an error. `--phone`, `--quality low`, `--shots gate`, `--built` (the build, under its live headers), `--json`.
-- `npx speedrun bench --without still`: what a part of the engine is worth here.
-- `npx speedrun add party` or `add cloudflare`: multiplayer, hosting. It never overwrites a file you changed.
+- `npx slop look`: goes to every viewpoint in Chrome, saves pictures in `.shots`, prints frame rate, draw calls and errors, and fails on an error. `--phone`, `--quality low`, `--shots gate`, `--built` (the build, under its live headers), `--json`.
+- `npx slop bench --without still`: what a part of the engine is worth here.
+- `npx slop add party` or `add cloudflare`: multiplayer, hosting. It never overwrites a file you changed.
 
 ## How to check work
 
 1. Rules: `npm test`.
-2. Pictures: `npx speedrun look`, and then **open the pictures** and look at them. Add a viewpoint to `shots` in `src/main.ts` for whatever is new.
+2. Pictures: `npx slop look`, and then **open the pictures** and look at them. Add a viewpoint to `shots` in `src/main.ts` for whatever is new.
 3. Before release: `look --built`, `look --phone` and `look --quality low`.
 
 With `?test` in the address, `window.engine` has `stage`, `controls`, `session` and `shots`, and keys work without a mouse lock. Times from a busy machine or without a graphics card say nothing; draw calls and triangles always count.

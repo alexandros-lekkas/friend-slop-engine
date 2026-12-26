@@ -1,6 +1,6 @@
 // All sounds, made in code by a worker while the game is already running. Nothing is downloaded.
-// Add one: `name: preset.hit({ what: 'wood' })`, or `name: { make: (rng) => … }` out of the tools in three-speedrun/sound-worker.
-import { PRESETS, preset, serve } from 'three-speedrun/sound-worker';
+// Add one: `name: preset.hit({ what: 'wood' })`, or `name: { make: (rng) => … }` out of the tools in friend-slop-engine/sound-worker.
+import { PRESETS, preset, serve } from 'friend-slop-engine/sound-worker';
 
 const { click, hover, jump, land, win, refuse } = PRESETS;
 serve({

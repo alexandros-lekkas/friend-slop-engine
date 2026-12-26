@@ -28,6 +28,9 @@ export class ThumbStick {
   cy = 0;
   /** From the middle to the edge, in pixels. */
   readonly edge: number;
+  /** The glass it is on. Towards a side too near for a whole push, a shorter one counts as much. */
+  wide = Infinity;
+  tall = Infinity;
   constructor(edge = 54) { this.edge = edge; }
 
   land(x: number, y: number): void {
@@ -39,8 +42,13 @@ export class ThumbStick {
   steer(px: number, py: number): void {
     const { edge } = this;
     let [x, y] = [px - this.cx, py - this.cy];
-    const far = Math.hypot(x, y), leash = edge * 1.4;
-    if (far > leash) {
+    let far = Math.hypot(x, y);
+    const leash = edge * 1.4, dead = edge * 0.12;
+    if (far > dead && far <= leash) {
+      const room = Math.min(x ? ((x > 0 ? this.wide : 0) - this.cx) / x : Infinity, y ? ((y > 0 ? this.tall : 0) - this.cy) / y : Infinity) * far;
+      if (room < leash) far = Math.min(leash, dead + ((far - dead) * (leash - dead)) / Math.max(1, room - dead));
+    }
+    if (Math.hypot(x, y) > leash) {
       this.cx += x * (1 - leash / far);
       this.cy += y * (1 - leash / far);
       [x, y] = [px - this.cx, py - this.cy];

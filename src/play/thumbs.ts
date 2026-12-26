@@ -93,6 +93,8 @@ export class Thumbs {
       b.addEventListener('pointerdown', (e) => { if (hands.active && this.look.id < 0) this.aim(e, SLACK); });
       b.addEventListener('pointerup', (e) => {
         const at = b.getBoundingClientRect();
+        // Whoever looked round and ends up here did not mean it.
+        if (this.look.id === e.pointerId && !this.look.slack) return;
         if (hands.active && e.clientX > at.left - 6 && e.clientX < at.right + 6 && e.clientY > at.top - 6 && e.clientY < at.bottom + 6) hands.unlock();
       });
     }
@@ -184,10 +186,10 @@ export class Thumbs {
       this.walk = e.pointerId;
       this.base.classList.add('on');
       this.stick.lift();
-      // Near the rim of the glass there is no room to push, so the stick stands a little further in.
+      // Where the thumb lands is rest. Were it the middle of the ring, which stays on the glass, a thumb near the rim would walk at once.
       const s = this.size;
-      this.stick.land(Math.max(x / s, 46), Math.min(y / s, height / s - 46));
-      this.stick.steer(x / s, y / s);
+      Object.assign(this.stick, { wide: width / s, tall: height / s });
+      this.stick.land(x / s, y / s);
       this.show();
     } else if (this.look.id < 0) this.aim(e, 0);
   }
@@ -202,11 +204,12 @@ export class Thumbs {
     const { look } = this;
     if (e.pointerId !== look.id) return;
     const [dx, dy] = [e.clientX - look.x, e.clientY - look.y];
-    if (look.slack && Math.hypot(dx, dy) < look.slack) return;
-    const first = look.slack > 0;
-    const rate = thumbTurn(dx, dy, e.timeStamp - look.time);
+    const far = Math.hypot(dx, dy);
+    if (far <= look.slack) return;
+    // Only the slack is lost: a quick swipe may come as one single move.
+    const rate = thumbTurn(dx, dy, e.timeStamp - look.time) * (1 - look.slack / far);
     Object.assign(look, { x: e.clientX, y: e.clientY, time: e.timeStamp, slack: 0 });
-    if (!first) this.hands.turn(-dx * rate, dy * rate * 0.8);
+    this.hands.turn(-dx * rate, dy * rate * 0.8);
   }
   private push(name: string, b: HTMLElement, e: PointerEvent): void {
     if (!this.hands.active || this.fingers.has(e.pointerId)) return;
@@ -246,7 +249,9 @@ export class Thumbs {
   }
   private show(): void {
     const { stick, base, walk, size } = this;
-    base.style.cssText = walk < 0 ? '' : `left:${stick.cx * size}px;top:${stick.cy * size}px;bottom:auto`;
+    // The ring stays on the glass, wherever the push began.
+    const inside = (v: number, most: number) => Math.max(46, Math.min(most - 46, v)) * size;
+    base.style.cssText = walk < 0 ? '' : `left:${inside(stick.cx, stick.wide)}px;top:${inside(stick.cy, stick.tall)}px;bottom:auto`;
     this.knob.style.transform = `translate(${stick.knobX * size}px,${stick.knobY * size}px)`;
     const key = this.sprint === undefined ? undefined : this.keys.get(this.sprint);
     // Without a button of its own, running is pushing the stick well past its rim.

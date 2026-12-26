@@ -1,8 +1,8 @@
-// One lap round an island, against your own best run. Three files on three-speedrun: the island, the car, and this one.
-import { Chase, Controls, ParticleShape, Particles, Stage, Tape, buttons, expose, particle, testing, type Body } from 'three-speedrun';
-import { post, sky, water } from 'three-speedrun/look';
-import { Gearbox, Motor, Sound } from 'three-speedrun/sound';
-import { BASICS, CHECKS, hints, loading, pauseMenu, store, within } from 'three-speedrun/ui';
+// One lap round an island, against your own best run. Three files on friend-slop-engine: the island, the car, and this one.
+import { Chase, Controls, ParticleShape, Particles, Stage, Tape, buttons, expose, particle, testing, type Body } from 'friend-slop-engine';
+import { post, sky, water } from 'friend-slop-engine/look';
+import { Gearbox, Motor, Sound } from 'friend-slop-engine/sound';
+import { BASICS, CHECKS, hints, loading, pauseMenu, store, within } from 'friend-slop-engine/ui';
 import { Buggy, drive, newCar } from './car.ts';
 import { COUNT, along, ground, island, nearest } from './island.ts';
 

@@ -1,6 +1,6 @@
 // The game itself: who moves how, what counts, when it ends. No page, no pictures, no sound, no clock of its own.
 // The same rules run alone and with friends. With friends only the host runs `step`; guests send keys and acts.
-import { TICK, buttons, newBody, walk, type Body, type Input, type Player, type Rules, type Sim, type Who, type World } from 'three-speedrun';
+import { TICK, buttons, newBody, walk, type Body, type Input, type Player, type Rules, type Sim, type Who, type World } from 'friend-slop-engine';
 import { SOLIDS, SPOTS } from './world.ts';
 
 /** Seconds of a round, and stars in it. */

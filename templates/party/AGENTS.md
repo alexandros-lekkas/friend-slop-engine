@@ -10,4 +10,4 @@
 - Players who leave stay in the list with `here: false`.
 - Old pages stay open after a release: give `Room` a new `version` when the rules or the world change shape.
 
-Check with `npx speedrun party`: two browsers join, move, the host leaves and the other goes on. `?test&host` opens a room at once and `?test#CODE` joins it.
+Check with `npx slop party`: two browsers join, move, the host leaves and the other goes on. `?test&host` opens a room at once and `?test#CODE` joins it.

@@ -5,20 +5,35 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** What a part is made of. A game adds its own with `finishes`. */
 export type Finish = 'matte' | 'satin' | 'metal' | 'glow' | (string & {});
+export interface FinishPlan {
+  make(): THREE.Material;
+  /** For a material with a picture (`map`, `bumpMap`) that repeats, such as wood or cloth: how many metres one repeat covers. The kit lays it over every part. */
+  repeat?: number;
+  /** The picture runs along the longest side of each part, as grain does in a plank, and starts elsewhere on each. */
+  along?: boolean;
+}
 /** Each is made when it is first used. They need `vertexColors: true`: the kit paints each part's colour onto its points. */
-const makers = new Map<string, () => THREE.Material>([
+const makers = new Map<string, FinishPlan['make']>([
   ['matte', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 })],
   ['satin', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, envMapIntensity: 1.2 })],
   ['metal', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.43, metalness: 0.86, envMapIntensity: 1.5 })],
   ['glow', () => new THREE.MeshBasicMaterial({ vertexColors: true })],
 ]);
 const made = new Map<string, THREE.Material>();
+const laid = new Map<string, FinishPlan>();
 
-/** Adds finishes, or replaces ones that nothing has used yet: `finishes({ glass: () => new THREE.MeshPhysicalMaterial({ vertexColors: true }) })`. */
-export function finishes(more: Record<string, () => THREE.Material>): void {
-  for (const [name, make] of Object.entries(more)) {
+/** Adds finishes, or replaces ones that nothing has used yet: `finishes({ glass: () => new THREE.MeshPhysicalMaterial({ vertexColors: true }) })`. With a picture on it: `oak: { make: () => material, repeat: 1.1, along: true }`. */
+export function finishes(more: Record<string, FinishPlan['make'] | FinishPlan>): void {
+  for (const [name, plan] of Object.entries(more)) {
     if (made.has(name)) throw new Error(`The finish "${name}" is in use already. Call finishes() before the first kit is built.`);
-    makers.set(name, make);
+    if (typeof plan === 'function') {
+      makers.set(name, plan);
+      laid.delete(name);
+      continue;
+    }
+    if (plan.repeat !== undefined && !(plan.repeat > 0)) throw new Error(`The finish "${name}": \`repeat\` is how many metres one repeat of the picture covers, so it is above zero.`);
+    makers.set(name, plan.make);
+    laid.set(name, plan);
   }
 }
 /** The one material behind a finish. All kits share it. */
@@ -39,7 +54,34 @@ export interface Put { x?: number; y?: number; z?: number; rx?: number; ry?: num
 const e = new THREE.Euler(), q = new THREE.Quaternion(), m = new THREE.Matrix4();
 const v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
 
+/** Lays a picture over a part in metres, before the part is turned. Each triangle gets it from the side it faces most, so nothing is stretched. */
+function lay(g: THREE.BufferGeometry, repeat: number, along: boolean, p: Put): void {
+  const scale = [p.sx ?? 1, p.sy ?? 1, p.sz ?? 1];
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  const side = scale.map((n, i) => (max.getComponent(i) - min.getComponent(i)) * Math.abs(n));
+  const long = along ? side.indexOf(Math.max(...side)) : 0;
+  // Boards next to each other must not repeat each other.
+  const shift = along ? (p.x ?? 0) * 0.37 + (p.y ?? 0) * 0.71 + (p.z ?? 0) * 0.53 : 0;
+  const { position, normal } = g.attributes;
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i += 3) {
+    const n = [0, 1, 2].map((a) => Math.abs(normal.getComponent(i, a) + normal.getComponent(i + 1, a) + normal.getComponent(i + 2, a)));
+    const out = n.indexOf(Math.max(...n));
+    const a = out === long ? (long + 1) % 3 : long, b = 3 - out - a;
+    for (let j = i; j < i + 3; j++) {
+      uv[j * 2] = (position.getComponent(j, a) * scale[a]) / repeat + shift;
+      uv[j * 2 + 1] = (position.getComponent(j, b) * scale[b]) / repeat + shift;
+    }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+/** Fewer sides where Kit.coarse asks for it. */
+const round = (n: number, least = 6): number => (Kit.coarse ? Math.min(n, Math.max(least, Math.round(n * 0.6))) : n);
+
 export class Kit {
+  /** For weak phones: round things get fewer sides, and small boxes sharp edges. Set it before anything is built. */
+  static coarse = false;
   private parts = new Map<Finish, THREE.BufferGeometry[]>();
   private base = new THREE.Matrix4();
 
@@ -50,13 +92,21 @@ export class Kit {
   }
   /** Any shape. The kit takes a copy, so one shape can be put in many places. */
   add(finish: Finish, color: number, geo: THREE.BufferGeometry, p: Put = {}): this {
-    const n = geo.attributes.position.count;
-    const g = new THREE.BufferGeometry();
+    let g = new THREE.BufferGeometry();
     g.setAttribute('position', geo.attributes.position.clone());
     if (geo.attributes.normal) g.setAttribute('normal', geo.attributes.normal.clone());
     // With shared points where there are some: fewer to work out, and simpler versions can be made of it later.
-    g.setIndex(geo.index ? Array.from(geo.index.array) : Array.from({ length: n }, (_, i) => i));
+    g.setIndex(geo.index ? Array.from(geo.index.array) : Array.from({ length: geo.attributes.position.count }, (_, i) => i));
     if (!g.attributes.normal) g.computeVertexNormals();
+    const { repeat, along = false } = laid.get(finish) ?? {};
+    if (repeat) {
+      // Two triangles that share a point may get the picture from two sides.
+      const list = g.toNonIndexed();
+      lay(list, repeat, along, p);
+      list.setIndex(Array.from({ length: list.attributes.position.count }, (_, i) => i));
+      g = list;
+    }
+    const n = g.attributes.position.count;
     m.compose(v.set(p.x ?? 0, p.y ?? 0, p.z ?? 0), q.setFromEuler(e.set(p.rx ?? 0, p.ry ?? 0, p.rz ?? 0)), s.set(p.sx ?? 1, p.sy ?? 1, p.sz ?? 1)).premultiply(this.base);
     g.applyMatrix4(m);
     if (m.determinant() < 0) {
@@ -77,35 +127,35 @@ export class Kit {
     geo.dispose();
     return this;
   }
-  box(finish: Finish, color: number, w: number, h: number, d: number, p: Put = {}, round = 0.03): this {
-    const r = Math.min(round, w / 2.01, h / 2.01, d / 2.01);
-    return this.own(finish, color, round ? new RoundedBoxGeometry(w, h, d, 1, r) : new THREE.BoxGeometry(w, h, d), p);
+  box(finish: Finish, color: number, w: number, h: number, d: number, p: Put = {}, edge = 0.03): this {
+    const r = Math.min(edge, w / 2.01, h / 2.01, d / 2.01);
+    return this.own(finish, color, edge && !(Kit.coarse && Math.max(w, h, d) < 0.3) ? new RoundedBoxGeometry(w, h, d, 1, r) : new THREE.BoxGeometry(w, h, d), p);
   }
   tube(finish: Finish, color: number, top: number, bottom: number, h: number, p: Put = {}, sides = 18): this {
-    return this.own(finish, color, new THREE.CylinderGeometry(top, bottom, h, sides), p);
+    return this.own(finish, color, new THREE.CylinderGeometry(top, bottom, h, round(sides)), p);
   }
   ball(finish: Finish, color: number, r: number, p: Put = {}, fine = 14): this {
-    return this.own(finish, color, new THREE.SphereGeometry(r, fine, Math.ceil(fine * 0.7)), p);
+    return this.own(finish, color, new THREE.SphereGeometry(r, round(fine), Math.ceil(round(fine) * 0.7)), p);
   }
   pill(finish: Finish, color: number, r: number, length: number, p: Put = {}): this {
     return this.own(finish, color, new THREE.CapsuleGeometry(r, length, 3, 10), p);
   }
   ring(finish: Finish, color: number, r: number, thick: number, p: Put = {}, arc = Math.PI * 2): this {
-    return this.own(finish, color, new THREE.TorusGeometry(r, thick, 6, r < 0.2 ? 20 : 40, arc), p);
+    return this.own(finish, color, new THREE.TorusGeometry(r, thick, round(6, 4), round(r < 0.2 ? 20 : 40), arc), p);
   }
   /** A shape turned round its axis, from [radius, height] points. */
   turned(finish: Finish, color: number, points: [number, number][], p: Put = {}, sides = 32): this {
-    return this.own(finish, color, new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides), p);
+    return this.own(finish, color, new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), round(sides)), p);
   }
   /** One mesh for each finish. The kit is empty afterwards and can be used again. */
   build(shadows = true): THREE.Group {
     const group = new THREE.Group();
     for (const [name, list] of this.parts) {
       const material = finish(name);
-      // Light throws no shadow, nor does it take one.
+      // Light throws no shadow, nor does it take one. Glass throws none, or it would be as dark as a wall's.
       const light = material instanceof THREE.MeshBasicMaterial;
       const mesh = new THREE.Mesh(mergeGeometries(list), material);
-      mesh.castShadow = shadows && !light;
+      mesh.castShadow = shadows && !light && !material.transparent;
       mesh.receiveShadow = !light;
       group.add(mesh);
       for (const g of list) g.dispose();

@@ -1,8 +1,8 @@
 // Puts the parts together: the picture, the keys, the sound, the menu and the clock. The same file alone and with friends.
 // What the game is belongs in rules.ts, how it begins in start.ts.
 import './style.css';
-import { Controls, expose, idleInput, type Session, type Stage } from 'three-speedrun';
-import { BASICS, CHECKS, hints, loading, lostCover, pauseMenu, store, type Basics, type Store } from 'three-speedrun/ui';
+import { Controls, expose, idleInput, type Session, type Stage } from 'friend-slop-engine';
+import { BASICS, CHECKS, hints, loading, lostCover, pauseMenu, store, type Basics, type Store } from 'friend-slop-engine/ui';
 import { KEYS, STARS, type Act, type Event, type GardenWorld } from './rules.ts';
 import { Sounds } from './sounds.ts';
 import { start } from './start.ts';
@@ -101,7 +101,7 @@ stage.run({
   },
 });
 expose({ sound });
-/** Where `npx speedrun look` takes its pictures. Give each place that matters a name here. */
+/** Where `npx slop look` takes its pictures. Give each place that matters a name here. */
 const stand = (x: number, y: number, z: number, yaw: number, pitch = 0.12) => () => {
   const me = game!.world.players.find((p) => p.id === game!.me)!;
   Object.assign(me, { x, y, z, yaw, vx: 0, vy: 0, vz: 0 });

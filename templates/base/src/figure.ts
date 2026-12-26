@@ -1,6 +1,6 @@
 // One player's body, moved by a little maths instead of recorded animations. The look is a number, so it travels easily.
 import * as THREE from 'three';
-import { Kit, standing, type Body } from 'three-speedrun';
+import { Kit, standing, type Body } from 'friend-slop-engine';
 
 /** Coat and scarf, one pair for each look. */
 export const LOOKS = [[0x2f6f8f, 0xffc45c], [0xb8443a, 0xf3e3c0], [0x4c7a45, 0xf08a5a], [0x6b4a8c, 0x8fd0c4], [0xd08a2c, 0x34506b], [0x3a3f4a, 0xe8607c], [0xe4d6bd, 0x2f6f8f], [0x8c4a2c, 0xa8c66c]];

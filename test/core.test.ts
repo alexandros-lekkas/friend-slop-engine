@@ -8,6 +8,51 @@ import { Quality, check, ladder } from '../src/core/quality.ts';
 import { settling } from '../src/core/settle.ts';
 import { Sun, snap } from '../src/core/sun.ts';
 import { spread, summary, type Row } from '../src/core/trace.ts';
+import { Warmer, alike } from '../src/core/warm.ts';
+
+describe('warmer', () => {
+  it('tries things out in a picture with the same depth as the real one', () => {
+    const depthTexture = new THREE.DepthTexture(9, 9, THREE.UnsignedInt248Type);
+    depthTexture.format = THREE.DepthStencilFormat;
+    const { samples, stencilBuffer, texture, depthTexture: depth } = alike(new THREE.WebGLRenderTarget(9, 9, { samples: 4, stencilBuffer: true, type: THREE.HalfFloatType, depthTexture }));
+    expect([samples, stencilBuffer, texture.type, depth?.type, depth?.format]).toEqual([4, true, THREE.HalfFloatType, THREE.UnsignedInt248Type, THREE.DepthStencilFormat]);
+    expect(alike(new THREE.WebGLRenderTarget(9, 9)).depthTexture).toBeNull();
+  });
+  it('leaves the shadow of a lamp that is drawn once to the first real picture', () => {
+    const lamps = [true, true, false].map((due) => {
+      const lamp = new THREE.PointLight();
+      lamp.shadow.autoUpdate = false;
+      lamp.shadow.needsUpdate = due;
+      return lamp;
+    });
+    lamps[0].shadow.autoUpdate = true;
+    const nothing = () => new THREE.Vector4();
+    // As three.js: whatever was due is drawn, and is not due any more.
+    const render = vi.fn(() => lamps.forEach((lamp) => { lamp.shadow.needsUpdate = false; }));
+    const renderer = { shadowMap: {}, render, getRenderTarget: () => null, setRenderTarget: nothing, getViewport: nothing, getScissor: nothing, getScissorTest: () => false } as unknown as THREE.WebGLRenderer;
+    const warmer = new Warmer(renderer) as unknown as { draw(...all: unknown[]): void };
+    warmer.draw(new THREE.Scene(), new THREE.PerspectiveCamera(), [], lamps, new THREE.WebGLRenderTarget(4, 4));
+    expect(render).toHaveBeenCalledOnce();
+    expect(lamps.map((lamp) => lamp.shadow.needsUpdate)).toEqual([false, true, false]);
+  });
+  it('hands over each picture once, unpacked, those of shaders too, and not those still on their way', async () => {
+    const sent: string[] = [], unpacked: string[] = [];
+    const picture = (name: string, complete = true) => {
+      const t = new THREE.Texture({ complete, decode: async () => void unpacked.push(name) } as unknown as HTMLImageElement);
+      t.name = name;
+      t.needsUpdate = true;
+      return t;
+    };
+    const wall = picture('wall'), box = new THREE.BoxGeometry(), scene = new THREE.Scene();
+    const add = (m: THREE.Material) => scene.add(new THREE.Mesh(box, m));
+    add(new THREE.MeshBasicMaterial({ map: wall }));
+    add(new THREE.MeshBasicMaterial({ map: wall, alphaMap: picture('late', false) }));
+    add(new THREE.ShaderMaterial({ uniforms: { sky: { value: picture('sky') }, none: { value: null } } }));
+    const renderer = { initTexture: (t: THREE.Texture) => { expect(unpacked).toContain(t.name); sent.push(t.name); } } as unknown as THREE.WebGLRenderer;
+    await new Warmer(renderer).pictures(scene);
+    expect(sent).toEqual(['wall', 'sky']);
+  });
+});
 
 describe('governor', () => {
   const sizes = [1, 0.87, 0.76, 0.76, 0.76, 0.67, 0.67, 0.58, 0.5];

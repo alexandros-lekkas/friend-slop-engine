@@ -162,6 +162,28 @@ export class Warmer {
     }
   }
 
+  /** Only the pictures. Enough where shaders cannot be made off to the side, and `warm` would stop the page as often as playing does. */
+  async pictures(scene: THREE.Scene, alive: () => boolean = () => true): Promise<void> {
+    const pictures = new Set<THREE.Texture>();
+    for (const o of drawnOf(scene)) for (const m of materials(o)) for (const v of [...Object.values(m), ...Object.values((m as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u?.value)]) {
+      const t = v as THREE.Texture | null;
+      const image = t?.isTexture ? (t.image as { complete?: boolean } | null) : null;
+      // Some are still on their way, and come when they are there.
+      if (image && t!.version && image.complete !== false && !t!.isRenderTargetTexture) pictures.add(t!);
+    }
+    // Unpacked side by side, away from the page. Handing one over that is still packed makes the page wait for it.
+    await Promise.allSettled([...pictures].map(async ({ image }) => (image as Partial<HTMLImageElement>).decode?.()));
+    if (!alive()) return;
+    let from = performance.now();
+    for (const picture of pictures) {
+      this.renderer.initTexture(picture);
+      if (performance.now() - from < SPEND) continue;
+      await breathe();
+      from = performance.now();
+      if (!alive()) return;
+    }
+  }
+
   async warm(scene: THREE.Scene, camera: THREE.Camera, options: WarmOptions = {}): Promise<void> {
     const { target = null, alive = () => true, told = () => undefined } = options;
     const { renderer, shapes } = this;
@@ -170,30 +192,14 @@ export class Warmer {
     if (!alive()) return;
     told(0.5);
 
+    await this.pictures(scene, alive);
+    if (!alive()) return;
     const all = drawnOf(scene);
-    const pictures = new Set<THREE.Texture>();
-    for (const o of all) for (const m of materials(o)) for (const v of Object.values(m)) {
-      const t = v as THREE.Texture | null;
-      const image = t?.isTexture ? (t.image as { complete?: boolean } | null) : null;
-      // Some are still on their way, and come when they are there.
-      if (image && t!.version && image.complete !== false && !t!.isRenderTargetTexture) pictures.add(t!);
-    }
-    let from = performance.now();
-    for (const picture of pictures) {
-      renderer.initTexture(picture);
-      if (performance.now() - from < SPEND) continue;
-      await breathe();
-      from = performance.now();
-      if (!alive()) return;
-    }
     told(0.6);
 
     // Shapes, by really drawing them where nobody sees it: into a tiny picture of the same kind as the real one, or a corner of the
     // canvas, as some cards finish a shader only when they know where it draws to.
-    const spot = target && new THREE.WebGLRenderTarget(4, 4, {
-      type: target.texture.type, format: target.texture.format as THREE.PixelFormat, colorSpace: target.texture.colorSpace as THREE.ColorSpace, samples: target.samples, count: target.textures.length,
-      depthBuffer: target.depthBuffer, stencilBuffer: target.stencilBuffer, ...(target.depthTexture ? { depthTexture: new THREE.DepthTexture(4, 4, target.depthTexture.type) } : {}),
-    });
+    const spot = target && alike(target);
     const eye = eyeOf(camera);
     const lights = lightsOf(scene);
     scene.updateMatrixWorld();
@@ -269,6 +275,8 @@ export class Warmer {
         back.push(() => void (veiled.visible = false));
       }
     }
+    // A lamp whose shadow is drawn only once would keep one with just these few things in it.
+    for (const { shadow } of lights as THREE.PointLight[]) if (shadow && !shadow.autoUpdate && shadow.needsUpdate) back.push(() => void (shadow.needsUpdate = true));
     const { matrixWorldAutoUpdate } = scene;
     const target = renderer.getRenderTarget();
     const view = renderer.getViewport(new THREE.Vector4()), cut = renderer.getScissor(new THREE.Vector4()), cuts = renderer.getScissorTest();
@@ -294,6 +302,15 @@ export class Warmer {
       back.reverse().forEach((undo) => undo());
     }
   }
+}
+
+/** A tiny picture of the same kind. Its depth has to be of the same kind too, or a card cannot smooth it. */
+export function alike(target: THREE.WebGLRenderTarget): THREE.WebGLRenderTarget {
+  const { texture: { type, format, colorSpace }, samples, textures, depthBuffer, stencilBuffer, depthTexture: depth } = target;
+  return new THREE.WebGLRenderTarget(4, 4, {
+    type, format: format as THREE.PixelFormat, colorSpace: colorSpace as THREE.ColorSpace, samples, count: textures.length, depthBuffer, stencilBuffer,
+    ...(depth ? { depthTexture: Object.assign(new THREE.DepthTexture(4, 4, depth.type), { format: depth.format }) } : {}),
+  });
 }
 
 /** The same view, but it sees only what is put on our layer. */

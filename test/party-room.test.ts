@@ -36,3 +36,15 @@ test('without a server a room gives up, as soon as the game wants', async () => 
   expect(soon).toBeGreaterThan(3900);
   expect(soon).toBeLessThan(5000);
 });
+
+test('one can turn round while still at the door', async () => {
+  const said: string[] = [];
+  const on = { start: () => said.push('start'), closed: (why: string, kind: string) => said.push(kind + why) };
+  for (const room of [Room.create(rules, { name: 'Ann', look: 0 }, on), Room.join('ABCDE', rules, { name: 'Ann', look: 0 }, on)]) {
+    await vi.advanceTimersByTimeAsync(700);
+    room.close();
+    room.close();
+  }
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(said).toEqual(['left', 'left']);
+});

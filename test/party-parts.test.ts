@@ -59,7 +59,7 @@ test('speech is told from a fan', () => {
 
 test('voices can go to places of the game, and it can hear my own', async () => {
   const made: Node[] = [];
-  class Node { to: unknown[] = []; gain = { setTargetAtTime() {} }; frequency = this.gain; constructor() { made.push(this); } connect(n: unknown) { this.to.push(n); return n; } disconnect() { this.to = []; } getFloatTimeDomainData(a: Float32Array) { a.fill(0.25); } }
+  class Node { to: unknown[] = []; set = NaN; gain = { setTargetAtTime: (v: number) => { this.set = v; } }; frequency = this.gain; constructor() { made.push(this); } connect(n: unknown) { this.to.push(n); return n; } disconnect() { this.to = []; } getFloatTimeDomainData(a: Float32Array) { a.fill(0.25); } }
   for (const name of ['AnalyserNode', 'BiquadFilterNode', 'GainNode', 'StereoPannerNode', 'DynamicsCompressorNode']) vi.stubGlobal(name, class extends Node { kind = name; });
   vi.stubGlobal('Audio', class { play() { return Promise.resolve(); } });
   const track = { readyState: 'live', enabled: true, stop() {} };
@@ -76,6 +76,21 @@ test('voices can go to places of the game, and it can hear my own', async () => 
   expect(voice.loud).toBeCloseTo(0.25);
   voice.mute(true);
   expect(voice.loud).toBe(0);
+  // Turned down, and one of them not heard at all, from before they had a microphone until they leave.
+  const here = (id: number) => ({ id, x: id, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 });
+  const poses = new Map([[0, here(0)], [3, here(1)]]);
+  const heard = () => { const g = made.findLast((n) => (n as Node & { kind?: string }).kind === 'GainNode')!; g.set = 0; (voice as unknown as { friends: Map<number, { toldAt: number }> }).friends.get(3)!.toldAt = -1e9; voice.frame(poses, 0); return g.set; };
+  const full = heard();
+  voice.volume = 0.5;
+  expect(heard()).toBeCloseTo(full / 2, 1);
+  voice.silence(3, true);
+  expect(heard()).toBe(0);
+  voice.add(3, stream);
+  expect(heard()).toBe(0);
+  expect([...voice.quiet]).toEqual([3]);
+  voice.drop(3);
+  voice.add(3, stream);
+  expect(heard()).toBeGreaterThan(0);
   voice.close();
   vi.unstubAllGlobals();
 });

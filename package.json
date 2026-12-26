@@ -1,17 +1,17 @@
 {
-  "name": "three-speedrun",
-  "version": "0.1.1",
+  "name": "friend-slop-engine",
+  "version": "0.2.0",
   "description": "A Three.js game engine and command-line tool: fast by default, multiplayer and free Cloudflare hosting when you want them.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/alexandros-lekkas/three-speedrun.git"
+    "url": "git+https://github.com/alexandros-lekkas/friend-slop-engine.git"
   },
   "author": "Alexandros Lekkas",
   "type": "module",
   "bin": {
-    "three-speedrun": "bin/cli.js",
-    "speedrun": "bin/cli.js"
+    "friend-slop-engine": "bin/cli.js",
+    "slop": "bin/cli.js"
   },
   "files": [
     "dist",
@@ -82,6 +82,11 @@
   "peerDependencies": {
     "three": ">=0.187.0",
     "vite": ">=8"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261223.1",

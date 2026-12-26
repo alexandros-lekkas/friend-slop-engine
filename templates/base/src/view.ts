@@ -1,8 +1,8 @@
 // What you see: the garden, the light, everybody in it, and what sparkles. It reads the session and never changes it.
 // Nothing here is made while playing: people, stars and drops are built once and moved.
 import * as THREE from 'three';
-import { Herd, Kit, ParticleShape, Particles, Stage, ThirdPerson, particle, type Body, type Controls, type Session } from 'three-speedrun';
-import { post, sky } from 'three-speedrun/look';
+import { Herd, Kit, ParticleShape, Particles, Stage, ThirdPerson, particle, type Body, type Controls, type Session } from 'friend-slop-engine';
+import { post, sky } from 'friend-slop-engine/look';
 import { Figure } from './figure.ts';
 import { garden } from './garden.ts';
 import { rules, type Act, type Event, type GardenWorld } from './rules.ts';

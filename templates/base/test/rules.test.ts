@@ -1,5 +1,5 @@
 // The rules without a page: whole rounds in milliseconds. Test here whatever can go wrong in a game.
-import { TICK, idleInput, type Input } from 'three-speedrun';
+import { TICK, idleInput, type Input } from 'friend-slop-engine';
 import { expect, test } from 'vitest';
 import { ROUND, STARS, rules, type Garden } from '../src/rules.ts';
 import { SPOTS } from '../src/world.ts';

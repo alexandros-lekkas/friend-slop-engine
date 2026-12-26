@@ -45,6 +45,8 @@ export class Tilt {
     this.angle = undefined;
     this.value = 0;
   }
+  /** False while the phone lies too flat to tell which way it is turned, or nothing is measured: let another control steer. */
+  get held(): boolean { return this.angle !== undefined; }
   /** -1 left to 1 right. Ask once for every frame. */
   steer(dt: number): number {
     if (this.angle === undefined) return (this.value *= 1 - ease(1.25, dt));

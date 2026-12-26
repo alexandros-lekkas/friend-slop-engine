@@ -1,7 +1,7 @@
 // The island: where the road goes, how high the ground is, and what stands on it.
 import * as THREE from 'three';
-import { Kit, rng } from 'three-speedrun';
-import { detail } from 'three-speedrun/look';
+import { Kit, rng } from 'friend-slop-engine';
+import { detail } from 'friend-slop-engine/look';
 
 export const WIDE = 4.6;
 const POINTS = 480;

@@ -1,6 +1,6 @@
 // The buggy: how it drives, and how it looks.
 import * as THREE from 'three';
-import { Kit, TICK, type Body } from 'three-speedrun';
+import { Kit, TICK, type Body } from 'friend-slop-engine';
 import { WIDE, along, ground, nearest } from './island.ts';
 
 export interface Car extends Body { steer: number; road: number; away: number }

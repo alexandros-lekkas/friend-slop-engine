@@ -1,6 +1,6 @@
-// How a game begins. Alone it is a button; `npx speedrun add party` puts one with friends in this file's place.
+// How a game begins. Alone it is a button; `npx slop add party` puts one with friends in this file's place.
 // `play(session)` starts a game and `play()` goes back to here.
-import { solo, testing } from 'three-speedrun';
+import { solo, testing } from 'friend-slop-engine';
 import type { Page } from './main.ts';
 import { rules } from './rules.ts';
 

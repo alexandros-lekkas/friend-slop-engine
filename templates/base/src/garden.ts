@@ -1,8 +1,8 @@
 // What stands still in the garden, built out of simple shapes with the Kit. Positions come from world.ts.
 // One of each kind is made and then placed many times: `stage.still` turns the copies into one draw.
 import * as THREE from 'three';
-import { Kit, rng } from 'three-speedrun';
-import { detail } from 'three-speedrun/look';
+import { Kit, rng } from 'friend-slop-engine';
+import { detail } from 'friend-slop-engine/look';
 import { HALF, STAIRS, TERRACE, THINGS, WALL, type Kind } from './world.ts';
 
 const STONE = 0xd8c3a0, PALE = 0xe9dcc0, PLASTER = 0xe2b583, TILE = 0xb5573a, IRON = 0x2b2d2f, WOOD = 0x8a5a38, BARK = 0x5d4632;

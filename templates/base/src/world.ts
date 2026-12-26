@@ -1,6 +1,6 @@
 // Where everything in the garden stands, and what bodies bump into. Numbers only: no Three.js, no page.
 // To add a kind of thing: say here how solid it is, put it in THINGS, and give it a shape in garden.ts.
-import { Solids, rng } from 'three-speedrun';
+import { Solids, rng } from 'friend-slop-engine';
 
 /** Half the width of the garden, wall to wall, in metres. x grows to the left when you look along +z; y is up. */
 export const HALF = 25;

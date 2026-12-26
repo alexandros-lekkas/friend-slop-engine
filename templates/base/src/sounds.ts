@@ -1,6 +1,6 @@
 // Which sound belongs to what. The sounds themselves are in sounds.worker.ts.
 // Give a place (`at`) to everything that has one: it gets quieter with distance and comes from the right side.
-import { Sound } from 'three-speedrun/sound';
+import { Sound } from 'friend-slop-engine/sound';
 import type { Event, GardenWorld } from './rules.ts';
 import { SPOTS } from './world.ts';
 

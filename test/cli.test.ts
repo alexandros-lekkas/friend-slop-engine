@@ -18,7 +18,7 @@ test('a new game is whole and has its own name', () => {
   expect((JSON.parse(out) as { files: string[] }).files).toEqual(expect.arrayContaining(['.gitignore', 'AGENTS.md', 'CLAUDE.md', 'index.html', 'src/rules.ts', 'test/rules.test.ts']));
   const pack = JSON.parse(read('My Star Game', 'package.json'));
   expect(pack.name).toBe('my-star-game');
-  expect(pack.dependencies[own.name]).toBe(`https://github.com/alexandros-lekkas/three-speedrun/releases/download/v${own.version}/${own.name}.tgz`);
+  expect(pack.dependencies[own.name]).toBe(`https://github.com/alexandros-lekkas/friend-slop-engine/releases/download/v${own.version}/${own.name}.tgz`);
   expect(pack.dependencies.three).toBeTruthy();
   expect(Object.keys(pack.devDependencies)).toEqual(expect.arrayContaining(['playwright-core', 'typescript', 'vite', 'vitest']));
   expect(read('My Star Game', 'index.html')).toContain('<title>My Star Game</title>');

@@ -49,6 +49,13 @@ export class Controls {
   onLock?: (playing: boolean) => void;
   /** At once, not at the next tick: for sounds and menus. The game itself uses read(). */
   onButton?: (name: string, down: boolean) => void;
+  /**
+   * Whether keys belong to the game now. Default: while one plays. Set it for a game with panels of its own, where the mouse is free but
+   * keys still press things: `() => !menu.open && (controls.active || seated())`. Such keys reach onButton, and read() stays at rest.
+   */
+  owns?: () => boolean;
+  /** What the player has found out so far, with keys, thumbs or a gamepad. For hints that go once they are not needed. */
+  tried = { walk: false, look: false };
   /** Return true to take the move of the mouse or the right stick, for a round menu. In pixels. */
   onLook?: (dx: number, dy: number) => boolean;
   /** Fingers are used now, not a mouse. */
@@ -118,7 +125,8 @@ export class Controls {
     const on = <E extends Event>(at: EventTarget, name: string, f: (e: E) => void, more: AddEventListenerOptions = {}) => at.addEventListener(name, f as EventListener, { ...more, signal });
 
     on<KeyboardEvent>(window, 'keydown', (e) => {
-      if (!this.active || typing(e) || e.metaKey) return;
+      const { active } = this;
+      if (!(this.owns ? this.owns() : active) || typing(e) || e.metaKey || (e.ctrlKey && !active)) return;
       if (e.code === 'Escape' && this.way) return this.unlock();
       const bits = this.codes.get(e.code) ?? 0;
       const mine = bits !== 0 || this.walkKeys.has(e.code);
@@ -221,8 +229,10 @@ export class Controls {
     const fresh = bits & ~this.mask();
     this.held.set(id, bits);
     // Let go and pressed again since the last read: the game has to see the gap, or a quick double tap is one long press.
-    this.again |= fresh & this.last;
-    this.taps |= fresh;
+    if (this.active) {
+      this.again |= fresh & this.last;
+      this.taps |= fresh;
+    }
     this.say(fresh, true);
   }
   private lift(id: string): void {
@@ -254,6 +264,7 @@ export class Controls {
   }
 
   private turn(yaw: number, pitch: number): void {
+    this.tried.look = true;
     this.yaw += yaw;
     this.pitch = clamp(this.pitch + (this.flip ? -pitch : pitch), this.options.up ?? -1.35, this.options.down ?? 1.4);
   }
@@ -433,6 +444,7 @@ export class Controls {
       const [s, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
       input.mx = (s * ahead - c * side) / size;
       input.mz = (c * ahead + s * side) / size;
+      if (Math.hypot(ahead, side) > 0.5) this.tried.walk = true;
       // A tap can start and end between two reads.
       input.buttons = (this.mask() | this.taps) & ~this.again;
     }
