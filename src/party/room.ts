@@ -72,6 +72,8 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
   session: Session<W, A, E> | undefined;
   /** My seat, which is my player's id. -1 until the referee has given me one. */
   me = -1;
+  /** The seat of whoever hosts, for a list of players. Read it, never write to it. -1 until the referee has said. */
+  host = -1;
 
   private rules: Rules<W, A, E>;
   private who: Me;
@@ -92,7 +94,6 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
   private pinged = 0;
   private ponged = 0;
 
-  private host = -1;
   private epoch = 0;
   private here = new Map<number, number>();
   private save: string | undefined;

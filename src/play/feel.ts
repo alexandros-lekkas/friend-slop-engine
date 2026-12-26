@@ -128,18 +128,26 @@ export class Wobble {
   private readonly w: number;
   private readonly damping: number;
   private before = 0;
+  private late: [speed: number, ago: number][] = [];
   constructor(stiffness: number, damping: number) { this.w = stiffness; this.damping = damping; }
-  kick(speed: number): void { this.v += speed; }
+  /** `ago`: how many seconds before the end of the coming step it happened, for a hit in the middle of a frame. Without it, at the start. */
+  kick(speed: number, ago?: number): void {
+    if (ago === undefined) this.v += speed;
+    else this.late.push([speed, ago]);
+  }
   step(dt: number, target = 0): number {
     if (!(dt > 0)) return this.x;
     const n = Math.max(1, Math.ceil(dt * 480 - 1e-9)), h = dt / n;
-    for (let i = 1; i <= n; i++) {
+    for (let i = 1; i <= n + 1; i++) {
+      for (const [speed, ago] of this.late) if (i === n + 1 - Math.round(Math.min(Math.max(ago, 0), dt) / h)) this.v += speed;
+      if (i > n) break;
       const goal = this.before + ((target - this.before) * i) / n;
       this.v += (this.w * this.w * (goal - this.x) - 2 * this.damping * this.w * this.v) * h;
       this.x += this.v * h;
     }
+    this.late.length = 0;
     this.before = target;
     return this.x;
   }
-  rest(): void { this.x = this.v = this.before = 0; }
+  rest(): void { this.x = this.v = this.before = this.late.length = 0; }
 }

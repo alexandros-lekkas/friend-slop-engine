@@ -7,13 +7,16 @@ export interface VoiceOptions {
   /** Within `near` metres a voice is as loud as it gets, from `far` on there is silence. Default 3 and 22. */
   near?: number;
   far?: number;
-  /** Where voices go: a volume of your own. Default: the speakers, through a limiter. */
-  out?: AudioNode;
+  /**
+   * Where voices go: a volume of your own. Or one node for each player, such as `(id) => places.get(id).into`: then which side it
+   * comes from is yours to do, and Voice only sees to how loud it is. Default: the speakers, through a limiter.
+   */
+  out?: AudioNode | ((id: number) => AudioNode);
   /** How much wall is between two players, 0 to 1. It makes a voice dull. */
   wall?(ear: Body, mouth: Body): number;
 }
 interface Friend {
-  tag: HTMLAudioElement; source: MediaStreamAudioSourceNode; tap: AnalyserNode; tune: BiquadFilterNode; gain: GainNode; pan: StereoPannerNode;
+  tag: HTMLAudioElement; source: MediaStreamAudioSourceNode; tap: AnalyserNode; tune: BiquadFilterNode; gain: GainNode; pan?: StereoPannerNode;
   mouth: Mouth; on: boolean; heardAt: number; silenced: boolean; toldAt: number;
 }
 
@@ -25,6 +28,8 @@ export class Mouth {
   /** 0 at a whisper, 1 at a shout. For lips, and for a picture of who talks. */
   level = 0;
   talking = false;
+  /** The same as it is, without any smoothing: RMS from 0 to 1. */
+  rms = 0;
   /** Brings a quiet microphone up and a loud one down, by what is heard while its owner speaks. */
   gain = 1;
   private until = 0;
@@ -36,7 +41,7 @@ export class Mouth {
   hear(wave: Float32Array, now: number): void {
     let sum = 0;
     for (const v of wave) sum += v * v;
-    const rms = Math.sqrt(sum / wave.length);
+    const rms = (this.rms = Math.sqrt(sum / wave.length));
     const level = Math.min(1, Math.max(0, (20 * Math.log10(rms + 1e-6) + 46) / 34));
     this.level += (level - this.level) * (level > this.level ? 0.6 : 0.2);
     const seconds = Math.min(0.25, (now - this.last) / 1000);
@@ -75,7 +80,7 @@ export class Voice {
   muted = false;
   private ctx: AudioContext;
   private options: VoiceOptions;
-  private out: AudioNode;
+  private out: AudioNode | ((id: number) => AudioNode);
   private limiter: DynamicsCompressorNode | undefined;
   private friends = new Map<number, Friend>();
   private room: Line | undefined;
@@ -103,6 +108,8 @@ export class Voice {
   }
 
   get on(): boolean { return this.mic?.readyState === 'live'; }
+  /** How loud my microphone was at the last frame(), as RMS from 0 to 1, and 0 while it is muted. For a monster that listens. */
+  get loud(): number { return this.tap && !this.silent ? this.mine.rms : 0; }
 
   /** Asks for the microphone, from a click or a key. False when there is none or the player said no: see `problem`. `mic`: one of mics(). */
   async turnOn(room: Line, mic = this.device): Promise<boolean> {
@@ -197,16 +204,19 @@ export class Voice {
     void tag.play().catch(() => undefined);
     const { ctx } = this;
     const source = ctx.createMediaStreamSource(stream), tap = new AnalyserNode(ctx, { fftSize: 1024 });
-    const tune = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 14_000, Q: 0.4 }), gain = new GainNode(ctx, { gain: 0 }), pan = new StereoPannerNode(ctx);
+    const tune = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 14_000, Q: 0.4 }), gain = new GainNode(ctx, { gain: 0 });
+    const pan = typeof this.out === 'function' ? undefined : new StereoPannerNode(ctx);
     source.connect(tap);
-    tune.connect(gain).connect(pan).connect(this.out);
+    tune.connect(gain);
+    if (typeof this.out === 'function') gain.connect(this.out(id));
+    else gain.connect(pan!).connect(this.out);
     this.friends.set(id, { tag, source, tap, tune, gain, pan, mouth: new Mouth(), on: false, heardAt: 0, silenced, toldAt: 0 });
   }
   /** For Room's `gone`. */
   drop(id: number): void {
     const f = this.friends.get(id);
     if (!f) return;
-    for (const node of [f.source, f.tap, f.tune, f.gain, f.pan]) node.disconnect();
+    for (const node of [f.source, f.tap, f.tune, f.gain, f.pan]) node?.disconnect();
     f.tag.srcObject = null;
     this.friends.delete(id);
   }
@@ -250,7 +260,7 @@ export class Voice {
       if (now - f.toldAt < 45) continue;
       f.toldAt = now;
       f.gain.gain.setTargetAtTime(loud * f.mouth.gain, t, 0.05);
-      f.pan.pan.setTargetAtTime(pan, t, 0.05);
+      f.pan?.pan.setTargetAtTime(pan, t, 0.05);
       if (wall && ear && p && loud > 0) f.tune.frequency.setTargetAtTime(14_000 * 0.05 ** Math.min(1, Math.max(0, wall(ear, p))), t, 0.06);
     }
     return talking;

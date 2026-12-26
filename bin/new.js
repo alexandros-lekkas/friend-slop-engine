@@ -70,9 +70,9 @@ export async function make(argv) {
   return 0;
 }
 
-/** A path becomes absolute, because npm reads it from the new folder. */
+/** The package is not on npm: a game gets it from the release this command came from. A path becomes absolute, because npm reads it from the new folder. */
 const engineFor = (spec) => {
-  if (!spec) return `^${own.version}`;
+  if (!spec) return `${own.repository.url.replace(/^git\+|\.git$/g, '')}/releases/download/v${own.version}/${own.name}.tgz`;
   const path = spec.replace(/^file:/, '');
   return /^(file:|\.|\/|[a-z]:\\)|\.tgz$/i.test(spec) && !/^https?:/.test(spec) ? `file:${resolve(path)}` : spec;
 };

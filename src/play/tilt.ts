@@ -1,6 +1,9 @@
 /** Steering by turning the phone. Feed `steer` to controls.lean, or read it yourself. */
 import { ease, tiltAngle, tiltSteer } from './feel.ts';
 
+/** How far the picture is turned. iPhones before iOS 16.4 only have the old name. */
+const turned = () => screen.orientation?.angle ?? (globalThis as { orientation?: number }).orientation ?? 0;
+
 export class Tilt {
   /** How quickly it steers. 1 is full lock at 30 degrees. */
   sense = 1;
@@ -27,7 +30,7 @@ export class Tilt {
     const seen = await new Promise<boolean>((done) => {
       window.addEventListener('deviceorientation', (e) => {
         if (e.beta === null || e.gamma === null) return;
-        this.angle = tiltAngle(e.beta, e.gamma, screen.orientation?.angle ?? 0);
+        this.angle = tiltAngle(e.beta, e.gamma, turned());
         done(true);
       }, { signal });
       signal.addEventListener('abort', () => done(false));

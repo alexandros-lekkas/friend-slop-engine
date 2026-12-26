@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Loud, PIECE, Whole, cut } from '../src/party/link.ts';
 import { cleanCode, cleanName, isCode, newCode } from '../src/party/names.ts';
@@ -55,6 +55,29 @@ test('speech is told from a fan', () => {
   expect(m.talking).toBe(true);
   for (let t = 0; t < 40; t++) m.hear(wave(0.012), 11_320 + t * 16);
   expect(m.talking).toBe(false);
+});
+
+test('voices can go to places of the game, and it can hear my own', async () => {
+  const made: Node[] = [];
+  class Node { to: unknown[] = []; gain = { setTargetAtTime() {} }; frequency = this.gain; constructor() { made.push(this); } connect(n: unknown) { this.to.push(n); return n; } disconnect() { this.to = []; } getFloatTimeDomainData(a: Float32Array) { a.fill(0.25); } }
+  for (const name of ['AnalyserNode', 'BiquadFilterNode', 'GainNode', 'StereoPannerNode', 'DynamicsCompressorNode']) vi.stubGlobal(name, class extends Node { kind = name; });
+  vi.stubGlobal('Audio', class { play() { return Promise.resolve(); } });
+  const track = { readyState: 'live', enabled: true, stop() {} };
+  const stream = { getAudioTracks: () => [track], getTracks: () => [track] } as unknown as MediaStream;
+  vi.stubGlobal('navigator', { mediaDevices: { addEventListener() {}, removeEventListener() {}, getUserMedia: () => Promise.resolve(stream) } });
+  const place = new Node();
+  const voice = new party.Voice({ state: 'running', currentTime: 0, createMediaStreamSource: () => new Node() } as unknown as AudioContext, { out: (id) => { expect(id).toBe(3); return place as unknown as AudioNode; } });
+  voice.add(3, stream);
+  expect(made.filter((n) => n.to.includes(place)).map((n) => (n as Node & { kind: string }).kind)).toEqual(['GainNode']);
+  expect(made.some((n) => (n as Node & { kind?: string }).kind === 'StereoPannerNode')).toBe(false);
+  expect(voice.loud).toBe(0);
+  await voice.turnOn({ speak() {} });
+  voice.frame(new Map(), 0);
+  expect(voice.loud).toBeCloseTo(0.25);
+  voice.mute(true);
+  expect(voice.loud).toBe(0);
+  voice.close();
+  vi.unstubAllGlobals();
 });
 
 test('the light part knows nothing of networks', () => {

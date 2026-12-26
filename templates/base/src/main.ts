@@ -101,7 +101,7 @@ stage.run({
   },
 });
 expose({ sound });
-/** Where `npx three-speedrun look` takes its pictures. Give each place that matters a name here. */
+/** Where `npx speedrun look` takes its pictures. Give each place that matters a name here. */
 const stand = (x: number, y: number, z: number, yaw: number, pitch = 0.12) => () => {
   const me = game!.world.players.find((p) => p.id === game!.me)!;
   Object.assign(me, { x, y, z, yaw, vx: 0, vy: 0, vz: 0 });

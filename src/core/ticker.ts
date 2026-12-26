@@ -8,9 +8,11 @@ const IDLE = 40;
 export function startTicker(everyMs: number, onTick: () => boolean | void): () => void {
   let idle = false, needed = 0, since = performance.now(), stopped = false;
   let spare: ReturnType<typeof setInterval> | undefined;
-  const worker = new Worker(new URL('./ticker.worker.js', import.meta.url), { type: 'module' });
+  let worker: Worker | undefined;
+  // A page opened from the disk throws here, where other pages hear of it later.
+  try { worker = new Worker(new URL('./ticker.worker.js', import.meta.url), { type: 'module' }); } catch { /* The page's own timer has to do. */ }
   const send = (ms: number) => {
-    if (spare === undefined) return worker.postMessage(ms);
+    if (worker && spare === undefined) return worker.postMessage(ms);
     clearInterval(spare);
     spare = setInterval(look, ms);
   };
@@ -28,15 +30,15 @@ export function startTicker(everyMs: number, onTick: () => boolean | void): () =
     else if (performance.now() - since >= 1000) pace(needed <= (idle ? 2 : 100 / everyMs));
   }
   const seen = () => { if (document.hidden) pace(false); };
-  worker.onmessage = look;
+  if (worker) worker.onmessage = look;
   // The site's rules forbid workers, or the file is missing: a timer of the page is slow in a hidden tab, but better than none.
-  worker.onerror = () => { if (spare === undefined && !stopped) spare = setInterval(look, idle ? IDLE : everyMs); };
+  if (worker) worker.onerror = () => { if (spare === undefined && !stopped) spare = setInterval(look, idle ? IDLE : everyMs); };
   send(everyMs);
   document.addEventListener('visibilitychange', seen);
   return () => {
     stopped = true;
     document.removeEventListener('visibilitychange', seen);
-    worker.terminate();
+    worker?.terminate();
     clearInterval(spare);
   };
 }

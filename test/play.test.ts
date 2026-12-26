@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { BODY_TRACKS, Chase, FirstPerson, Paths, Solids, Tape, ThirdPerson, Wanderers, buttons, crouching, exact, feel, fit, idleInput, jostle, newBody, rng, sliding, standing, walk, wish, type Body, type Input, type WalkOptions } from '../src/play/index.ts';
+import { BODY_TRACKS, Chase, FirstPerson, Paths, Solids, Tape, ThirdPerson, Tilt, Wanderers, buttons, crouching, exact, feel, fit, idleInput, jostle, newBody, rng, sliding, standing, walk, wish, type Body, type Input, type WalkOptions } from '../src/play/index.ts';
 
 const B = buttons({ jump: { keys: ['Space'], pad: 0 }, sprint: { keys: ['ShiftLeft'], pad: 10 }, crouch: { keys: ['KeyC'] }, use: { keys: ['KeyE', 'Click'], pad: 2 } });
 const O: WalkOptions = { speed: 4, sprint: 7, jump: 1.1, crouch: 2, slide: true, buttons: B };
@@ -358,6 +358,43 @@ describe('feel', () => {
     expect(at(30)).toBeCloseTo(at(144), 6);
     const w = (rate: number) => { const s = new feel.Wobble(24, 0.3); s.kick(2); let x = 0; for (let i = 0; i < rate / 5; i++) x = s.step(1 / rate); return x; };
     expect(w(30)).toBeCloseTo(w(120), 4);
+  });
+  it('lands a kick when it happened, whatever the frame rate', () => {
+    // A hit at 0.05 s, looked at after 0.2 s.
+    const at = (rate: number) => {
+      const s = new feel.Wobble(24, 0.3);
+      let hit = false, x = 0;
+      for (let i = 1; i <= rate / 5; i++) {
+        const ago = i / rate - 0.05;
+        if (!hit && ago >= 0) { s.kick(2, ago); hit = true; }
+        x = s.step(1 / rate);
+      }
+      return x;
+    };
+    expect(Math.abs(at(120))).toBeGreaterThan(0.001);
+    expect(at(30)).toBeCloseTo(at(120), 6);
+    const s = new feel.Wobble(24, 0.3);
+    s.kick(2, 0.01);
+    s.rest();
+    expect(s.step(1 / 60)).toBe(0);
+  });
+  it('steers by tilt on an iPhone that only knows window.orientation', async () => {
+    const g = globalThis as Record<string, unknown>, page = new EventTarget();
+    const had = ['window', 'screen', 'orientation', 'DeviceOrientationEvent'].map((k) => [k, Object.getOwnPropertyDescriptor(g, k)] as const);
+    Object.assign(g, { window: page, screen: {}, orientation: 90, DeviceOrientationEvent: class {} });
+    try {
+      const tilt = new Tilt(), started = tilt.start();
+      await Promise.resolve();
+      // Lying on its side, top to the left, and turned 30 degrees on from there.
+      const e = (turn: number) => Object.assign(new Event('deviceorientation'), { beta: Math.asin(Math.cos(((turn - 90) * Math.PI) / 180)) * (180 / Math.PI), gamma: turn - 90 < 0 ? -90 : 90 });
+      page.dispatchEvent(e(30));
+      expect(await started).toBe(true);
+      for (let i = 0; i < 60; i++) tilt.steer(1 / 60);
+      expect(tilt.steer(1 / 60)).toBeCloseTo(1, 2);
+      tilt.stop();
+    } finally {
+      for (const [k, d] of had) if (d) Object.defineProperty(g, k, d); else delete g[k];
+    }
   });
 });
 

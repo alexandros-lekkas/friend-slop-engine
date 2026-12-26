@@ -5,11 +5,12 @@ For people and coding agents who make a game with `three-speedrun`. Every type i
 ## Start
 
 ```sh
-npx three-speedrun new my-game          # --party for friends, --cloudflare for hosting
+npx https://github.com/alexandros-lekkas/three-speedrun/releases/latest/download/three-speedrun.tgz new my-game
+# add --party for friends, --cloudflare for hosting
 npx speedrun add party                  # later, in a game that exists
 ```
 
-In a project of your own: `npm install three-speedrun three`, and in `vite.config.ts`:
+In a project of your own: `npm install https://github.com/alexandros-lekkas/three-speedrun/releases/latest/download/three-speedrun.tgz three`, and in `vite.config.ts`:
 
 ```ts
 import { defineConfig } from 'vite';

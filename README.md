@@ -3,7 +3,7 @@
 An extension of [Three.js](https://threejs.org) for making browser games fast, and making them run fast.
 
 ```sh
-npx three-speedrun new my-game
+npx https://github.com/alexandros-lekkas/three-speedrun/releases/latest/download/three-speedrun.tgz new my-game
 cd my-game
 npm run dev
 ```
@@ -13,8 +13,9 @@ That is a whole game: a garden at sunset, a player who walks, runs and jumps, a 
 ![The game you start from](docs/start.jpg)
 
 ```sh
-npx three-speedrun new my-game --party               # friends join by link
-npx three-speedrun new my-game --party --cloudflare  # and it is ready to host for free
+ENGINE=https://github.com/alexandros-lekkas/three-speedrun/releases/latest/download/three-speedrun.tgz
+npx $ENGINE new my-game --party               # friends join by link
+npx $ENGINE new my-game --party --cloudflare  # and it is ready to host for free
 ```
 
 ## What you get

@@ -32,3 +32,16 @@ it('looks in now and then while pictures come, and takes over at once when they 
   stop();
   expect(over).toBe(true);
 });
+
+it('goes on with a timer of the page where a worker cannot be made', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('Worker', class { constructor() { throw new DOMException('from the disk', 'SecurityError'); } });
+  vi.stubGlobal('document', { hidden: false, addEventListener() {}, removeEventListener() {} });
+  let ticks = 0;
+  const stop = startTicker(10, () => { ticks++; });
+  vi.advanceTimersByTime(100);
+  stop();
+  vi.advanceTimersByTime(100);
+  vi.useRealTimers();
+  expect(ticks).toBe(10);
+});
