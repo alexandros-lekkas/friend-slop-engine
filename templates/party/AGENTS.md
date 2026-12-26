@@ -1,6 +1,6 @@
 ## With friends
 
-`src/start.ts` opens and joins rooms. Browsers talk to each other directly; the server only introduces them (`/party`, run by Vite in dev and preview, by the Worker when hosted).
+`src/start.ts` opens and joins rooms. Browsers talk to each other directly. `src/server.ts` says how they find each other: with `false` over public relays, so the built files work on any static host; with `true` through `/party`, run by Vite in dev and preview and by the Worker when hosted. `add cloudflare` sets it to `true`.
 
 - **The host decides.** One browser runs `Garden` in `rules.ts`. Guests send keys (`drive`) and acts (`act`) and get the world back. Never decide anything in `view.ts` or `main.ts`.
 - **An act may be forged.** Check its shape in `rules.valid`, and in `act` whether this player may do it now.
@@ -10,4 +10,4 @@
 - Players who leave stay in the list with `here: false`.
 - Old pages stay open after a release: give `Room` a new `version` when the rules or the world change shape.
 
-Check with `npx slop party`: two browsers join, move, the host leaves and the other goes on. `?test&host` opens a room at once and `?test#CODE` joins it.
+Check with `npx slop party`: two browsers join, move, the host leaves and the other goes on, and one comes back after a reload. `--crash` kills the host instead. `?test&host` opens a room at once and `?test#CODE` joins it.

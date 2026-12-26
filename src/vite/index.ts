@@ -8,6 +8,7 @@ import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'no
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin, PreviewServer, ResolvedConfig, ViteDevServer } from 'vite';
+import { RELAYS } from '../party/relays.ts';
 import { offlineWorker } from './offline.ts';
 import { headersFor, readHeaders, scriptHashes } from './policy.ts';
 
@@ -15,8 +16,11 @@ export { rapier, type RapierOptions } from './rapier.ts';
 export { lean } from './lean.ts';
 
 export interface EngineOptions {
-  /** Multiplayer: runs the referee at /party in dev and preview, and lets the page use the microphone. */
-  party?: boolean;
+  /**
+   * Multiplayer: runs the referee at /party in dev and preview, and lets the page use the microphone.
+   * `{ server: false }`, as in the options of Room: no referee, and the page may call the public relays (`relays`: others than the package's own).
+   */
+  party?: boolean | { server?: boolean; relays?: string[] };
   /** Writes sw.js, so one visit is enough to play without a network. `skip` names files that are not kept. Default true. */
   offline?: boolean | { skip?: RegExp };
   /** Writes _headers with a strict content policy. `connect` lists other addresses the page may call, like 'https://api.example.com'. Default true. */
@@ -43,11 +47,14 @@ const REGISTER = "if('serviceWorker'in navigator)addEventListener('load',functio
 
 export function engine(options: EngineOptions = {}): Plugin[] {
   const { party = false, offline = true, policy = true } = options;
-  const connect = typeof policy === 'object' ? policy.connect ?? [] : [];
+  const direct = typeof party === 'object' && party.server === false;
+  const connect = [...(typeof policy === 'object' ? policy.connect ?? [] : []), ...(direct ? party.relays ?? RELAYS : [])];
+  /** Code that is only for rooms without a server. Vite cannot know that a game has one, so it is built, but nobody should keep it. */
+  const unused = new Set<string>();
   let config: ResolvedConfig;
 
   const attach = async (server: ViteDevServer | PreviewServer) => {
-    if (!party || !server.httpServer) return;
+    if (!party || direct || !server.httpServer) return;
     // Only here, so that a game for one never loads it.
     const local = await import('../party/local.ts');
     local.attach(server.httpServer);
@@ -58,7 +65,8 @@ export function engine(options: EngineOptions = {}): Plugin[] {
     name: 'engine',
     config: () => ({
       // Workers are found by an address next to the file that starts them. Pre-bundling moves the file and loses them.
-      optimizeDeps: { exclude: [packageName()], include: ['three', ...addons()] },
+      // So does the package's one dependency in the browser, or Vite would find it only when somebody opens a room, and load the page anew.
+      optimizeDeps: { exclude: [packageName(), '@noble/secp256k1'], include: ['three', ...addons()] },
       resolve: { dedupe: ['three'] },
       worker: { format: 'es' },
       build: { target: 'es2023', chunkSizeWarningLimit: 1500 },
@@ -80,6 +88,9 @@ export function engine(options: EngineOptions = {}): Plugin[] {
   }, {
     name: 'engine:files',
     apply: 'build',
+    generateBundle(_, bundle) {
+      if (!direct) for (const [file, chunk] of Object.entries(bundle)) if (chunk.type === 'chunk' && chunk.facadeModuleId?.endsWith('/party/peer.js')) unused.add(file);
+    },
     transformIndexHtml: { order: 'post', handler: () => (offline ? [{ tag: 'script', children: REGISTER.replace('BASE', config.base), injectTo: 'body' as const }] : []) },
     // After every other plugin has written its files.
     closeBundle: { order: 'post', sequential: true, handler() {
@@ -93,7 +104,7 @@ export function engine(options: EngineOptions = {}): Plugin[] {
       if (policy) {
         const mine = join(dist, '_headers');
         const theirs = existsSync(mine) ? readFileSync(mine, 'utf8') : '';
-        const text = headersFor({ scripts: scriptHashes(readFileSync(join(dist, 'index.html'), 'utf8')), party, connect, base: config.base, assets: config.build.assetsDir });
+        const text = headersFor({ scripts: scriptHashes(readFileSync(join(dist, 'index.html'), 'utf8')), party: !!party, connect, base: config.base, assets: config.build.assetsDir });
         const long = text.split('\n').find((line) => line.length > 2000);
         if (long) return this.error(`_headers has a line of ${long.length} letters and Cloudflare takes 2000. Move inline scripts of index.html into files.`);
         writeFileSync(mine, theirs ? `${text}\n${theirs}` : text);
@@ -102,7 +113,7 @@ export function engine(options: EngineOptions = {}): Plugin[] {
         const skip = typeof offline === 'object' ? offline.skip : undefined;
         const files = readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
           .map((f) => join(f.parentPath, f.name).slice(dist.length + 1).replaceAll('\\', '/'))
-          .filter((f) => !/^(index\.html|sw\.js|_headers|_redirects)$|\.map$/.test(f) && !skip?.test(f)).sort();
+          .filter((f) => !/^(index\.html|sw\.js|_headers|_redirects)$|\.map$/.test(f) && !skip?.test(f) && !unused.has(f)).sort();
         const hash = createHash('sha256');
         for (const f of [...files, 'index.html']) hash.update(f).update(readFileSync(join(dist, f)));
         writeFileSync(join(dist, 'sw.js'), offlineWorker({ base: config.base, files, assets: config.build.assetsDir, build: hash.digest('hex').slice(0, 12) }));

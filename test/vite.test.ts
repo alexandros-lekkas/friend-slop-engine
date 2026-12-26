@@ -89,3 +89,20 @@ test('lean() empties what nothing reaches and leaves the rest working', async ()
   expect(drop).toThrow(/unreachable/);
   expect(() => lean(wasm, [/^gone$/])).toThrow(/nothing in it is called/);
 });
+
+// Last, because it builds the game above once more.
+test('the relays are allowed, and their code kept for offline, only in a game that uses them', async () => {
+  const peer = join(root, 'src', 'party');
+  mkdirSync(peer);
+  writeFileSync(join(peer, 'peer.js'), 'export const x = 1;');
+  writeFileSync(join(root, 'src', 'main.js'), 'import("./party/peer.js").then((m) => { document.title = m.x; });');
+  for (const party of [true, { server: false }, { server: false, relays: ['wss://mine.example.com'] }]) {
+    const direct = party !== true, dist = join(root, 'dist');
+    await build({ root, logLevel: 'silent', plugins: [engine({ party })] });
+    const headers = readFileSync(join(dist, '_headers'), 'utf8');
+    expect(headers.includes('wss://relay.primal.net')).toBe(direct && !('relays' in party));
+    expect(headers.includes('wss://mine.example.com')).toBe(direct && 'relays' in party);
+    expect(headers).toContain('microphone=(self)');
+    expect(/assets\/peer-/.test(readFileSync(join(dist, 'sw.js'), 'utf8'))).toBe(direct);
+  }
+});

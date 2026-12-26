@@ -1,4 +1,4 @@
-// Leaves and rejoins a room on the same page, as guest and as host, and cancels while joining. Run it in a built --party game: node <here>/tools/rejoin.mjs
+// Leaves and rejoins a room on the same page, as guest and as host, and cancels while joining. Works with and without a server. Run it in a built --party game: node <here>/tools/rejoin.mjs
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('playwright-core');
 import { spawn } from 'node:child_process';

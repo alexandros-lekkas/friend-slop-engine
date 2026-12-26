@@ -15,7 +15,7 @@ That is a whole game: a garden at sunset, a player who walks, runs and jumps, a 
 ```sh
 ENGINE=https://github.com/alexandros-lekkas/friend-slop-engine/releases/latest/download/friend-slop-engine.tgz
 npx $ENGINE new my-game --party               # friends join by link
-npx $ENGINE new my-game --party --cloudflare  # and it is ready to host for free
+npx $ENGINE new my-game --party --cloudflare  # with a server of your own, also free
 ```
 
 ## What you get
@@ -23,7 +23,7 @@ npx $ENGINE new my-game --party --cloudflare  # and it is ready to host for free
 - **Speed.** `stage.still(world)` merges, instances, hides and simplifies everything that does not move. A test town of 7,729 meshes goes from 4,349 draw calls to 100. Resolution, shadows and distance follow what the machine can do.
 - **No stutter at the start.** Shaders, pictures and shapes reach the graphics card behind the loading bar.
 - **Controls.** One list of buttons for keyboard, mouse, gamepad and touch. Walking, jumping, stairs and walls. First person, third person and chase cameras.
-- **Friends.** Browsers talk to each other directly. One hosts; if it leaves, another goes on. You write the rules once, and they run alone or together.
+- **Friends.** Browsers talk to each other directly, with no server at all if you like: the built files work on any static host. One player's browser hosts; if it leaves, another goes on. You write the rules once, and they run alone or together.
 - **Sound and light.** Footsteps, engines, music and weather made in code, so nothing is downloaded. Skies for any hour, rain, water, bloom.
 - **Hosting.** A Cloudflare Worker with rooms, a leaderboard and an anonymous play log, inside the free plan.
 
@@ -56,9 +56,10 @@ The [guide](docs/guide.md) shows each one.
 
 ## Good to know
 
-- Version 0.2: names may still change.
+- Version 0.3: names may still change.
 - Tested in Chrome on Linux. Safari, Firefox and real phones have not been checked yet.
-- Some players cannot reach each other directly, mostly on mobile data. They need a relay, which Cloudflare may charge for, so it is off until you switch it on.
+- Some players cannot reach each other directly, mostly on mobile data. They need a TURN relay, which Cloudflare may charge for, so it is off until you switch it on.
+- Without a server, friends find each other over public relays that other people run. Those see that somebody meets, not the game.
 - Needs Node 22 or newer, Three.js 0.187 or newer and Vite 8.
 
 MIT. Third-party code is listed in [THIRD-PARTY.md](THIRD-PARTY.md).

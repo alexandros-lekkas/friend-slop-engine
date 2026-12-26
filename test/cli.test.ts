@@ -42,9 +42,15 @@ test('adding a part later gives the same as asking for it at once', () => {
   const game = join(temp, 'two', 'one');
   expect(run(game, 'add', 'party').code).toBe(0);
   expect(run(game, 'add', 'cloudflare').code).toBe(0);
-  for (const f of ['src/start.ts', 'src/main.ts', 'index.html', 'vite.config.ts', 'AGENTS.md', 'wrangler.jsonc', 'worker.js', '.gitignore']) expect(readFileSync(join(game, f), 'utf8'), f).toBe(read('one', f));
+  for (const f of ['src/start.ts', 'src/server.ts', 'src/main.ts', 'index.html', 'vite.config.ts', 'AGENTS.md', 'wrangler.jsonc', 'worker.js', '.gitignore']) expect(readFileSync(join(game, f), 'utf8'), f).toBe(read('one', f));
   expect(JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')).scripts).toEqual(JSON.parse(read('one', 'package.json')).scripts);
   expect(run(game, 'add', 'party').out).toMatch(/there already/);
+  // Friends alone need no server, and the Worker is one, whichever came first.
+  run(temp, 'new', 'three', '--no-install', '--party');
+  expect(read('three', 'src', 'server.ts')).toContain('server = false');
+  expect(run(join(temp, 'three'), 'add', 'cloudflare').code).toBe(0);
+  expect(read('three', 'src', 'server.ts')).toBe(read('one', 'src', 'server.ts'));
+  expect(read('one', 'src', 'server.ts')).toContain('server = true');
 }, 20000);
 
 test('a file somebody changed is not overwritten', () => {
@@ -54,11 +60,11 @@ test('a file somebody changed is not overwritten', () => {
   const no = run(game, 'add', 'party');
   expect(no.code).toBe(1);
   expect(no.err).toMatch(/src\/start\.ts[\s\S]*--keep/);
-  expect(read('mine', 'vite.config.ts')).not.toContain('party: true');
+  expect(read('mine', 'vite.config.ts')).not.toContain('party:');
   expect(existsSync(join(game, 'src', 'party.css'))).toBe(false);
   expect(run(game, 'add', 'party', '--keep').code).toBe(0);
   expect(read('mine', 'src', 'start.ts')).toBe('// mine\n');
-  expect(read('mine', 'vite.config.ts')).toContain('party: true');
+  expect(read('mine', 'vite.config.ts')).toContain('party: { server }');
 });
 
 test('mistakes are said in one line and end with 1', () => {

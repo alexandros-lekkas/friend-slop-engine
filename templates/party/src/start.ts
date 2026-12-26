@@ -6,6 +6,7 @@ import { Room, Voice, cleanCode, type Closed } from 'friend-slop-engine/party';
 import { button, slider } from 'friend-slop-engine/ui';
 import { LOOKS } from './figure.ts';
 import type { Page } from './main.ts';
+import { server } from './server.ts';
 import { rules, type Act, type Event, type GardenWorld } from './rules.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -43,7 +44,7 @@ export function start({ play, stage, controls, sound, settings, extra }: Page): 
       stream: (id: number, stream: MediaStream) => sound.onOpen((ctx) => (voice ??= new Voice(ctx, { out: friends(ctx) })).add(id, stream)),
       gone: (id: number) => voice?.drop(id),
     };
-    room = join ? Room.join(join, rules, me, on) : Room.create(rules, me, on);
+    room = join ? Room.join(join, rules, me, on, { server }) : Room.create(rules, me, on, { server });
     expose({ room });
   };
   form.onsubmit = (e) => {

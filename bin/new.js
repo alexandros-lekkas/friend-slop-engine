@@ -5,6 +5,8 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { HOME, Stop, own, parse, project } from './util.js';
 
 const PARTS = ['party', 'cloudflare'];
+/** For a game with both. */
+const BOTH = 'party-cloudflare';
 /** What a game needs to be built and tested. The versions are the ones this package was tested with. */
 const TOOLS = ['@types/three', 'playwright-core', 'typescript', 'vite', 'vitest'];
 
@@ -47,7 +49,9 @@ export async function make(argv) {
   const root = resolve(rest[0]);
   if (existsSync(root) && readdirSync(root).some((f) => f !== '.git')) throw new Stop(`${root} is not empty. Choose a new folder, or run "add" in a game that exists.`);
   const name = basename(root).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[._-]+|-+$/g, '') || 'game';
-  const files = PARTS.filter((p) => opt[p]).reduce((all, p) => lay(all, filesOf(p, name)), filesOf('base', name));
+  const parts = PARTS.filter((p) => opt[p]);
+  if (parts.length === PARTS.length) parts.push(BOTH);
+  const files = parts.reduce((all, p) => lay(all, filesOf(p, name)), filesOf('base', name));
 
   const pack = JSON.parse(files.get('package.json'));
   pack.dependencies = { [own.name]: engineFor(opt.engine), three: own.devDependencies.three, ...pack.dependencies };
@@ -86,8 +90,9 @@ export async function add(argv) {
   if (!pack.dependencies?.[own.name] && !pack.devDependencies?.[own.name]) throw new Stop(`${root} is not a game made with ${own.name}: package.json does not name it.`);
   const name = pack.name ?? basename(root);
   const wanted = filesOf(part, name);
+  if (existsSync(join(root, { party: 'worker.js', cloudflare: 'src/server.ts' }[part]))) lay(wanted, filesOf(BOTH, name));
   /** Every way a template has written a file before. Whoever still has one of these has not changed it. */
-  const known = [filesOf('base', name), ...PARTS.filter((p) => p !== part).map((p) => filesOf(p, name))];
+  const known = [filesOf('base', name), ...[...PARTS, BOTH].filter((p) => p !== part).map((p) => filesOf(p, name))];
   const done = [], same = [], changed = [];
   const plan = new Map();
   for (const [path, text] of wanted) {

@@ -1,9 +1,9 @@
-/** Two browsers in one room: joining, moving, the host leaving, and the other one carrying on. */
+/** Two browsers in one room: joining, moving, the host leaving or crashing, the other one carrying on, and one coming back after a reload. */
 import { chrome, open, ready, serve, withQuery } from './browser.js';
 import { parse, project } from './util.js';
 
 export async function party(argv) {
-  const { opt } = parse(argv, { flags: ['json', 'built', 'software'], values: ['url', 'key'] });
+  const { opt } = parse(argv, { flags: ['json', 'built', 'software', 'crash'], values: ['url', 'key'] });
   const { root } = project();
   const server = opt.url ? undefined : await serve(root, { built: opt.built });
   const url = opt.url ?? server.url, key = opt.key ?? 'w';
@@ -45,9 +45,11 @@ export async function party(argv) {
 
     const clock = await guest.page.evaluate(() => window.engine.session.world.clock);
     from = Date.now();
-    await host.context.close();
+    // A crash says nothing to anybody. The command never answers, because the page that should is gone.
+    if (opt.crash) await Promise.race([host.context.newCDPSession(host.page).then((s) => s.send('Page.crash')).catch(() => undefined), new Promise((done) => setTimeout(done, 300))]);
+    else await host.context.close();
     const took = await until(guest.page, () => window.engine.session?.hosting, null, 45000);
-    say(took, 'the host leaves and the guest takes over', `${Date.now() - from} ms`);
+    say(took, `the host ${opt.crash ? 'crashes' : 'leaves'} and the guest takes over`, `${Date.now() - from} ms`);
     if (took) {
       const on = await until(guest.page, (t) => window.engine.session.world.clock > t + 0.5, clock);
       say(on, 'the world goes on', `clock ${clock.toFixed(1)} to ${(await guest.page.evaluate(() => window.engine.session.world.clock)).toFixed(1)}`);
@@ -58,6 +60,18 @@ export async function party(argv) {
       const second = await open(browser, `${withQuery(url, { test: true })}#${code}`, { ...small, name: 'second guest' });
       await ready(second.page, errors);
       say(await until(guest.page, both), 'somebody else joins the same room');
+      const seat = await second.page.evaluate(() => window.engine.session.me);
+      from = Date.now();
+      await second.page.reload({ waitUntil: 'domcontentloaded' });
+      await ready(second.page, errors);
+      say(await until(second.page, both) && await second.page.evaluate(() => window.engine.session.me) === seat, 'they load the page again and have the same place', `${Date.now() - from} ms`);
+      await second.context.close();
+      say(await until(guest.page, () => window.engine.session.world.players.filter((p) => p.here).length === 1), 'they leave');
+      const alone = await guest.page.evaluate(() => window.engine.session.world.clock);
+      from = Date.now();
+      await guest.page.reload({ waitUntil: 'domcontentloaded' });
+      await ready(guest.page, errors);
+      say(await until(guest.page, (t) => window.engine.session?.hosting && window.engine.session.world.clock >= t, alone), 'alone after a reload the game goes on', `${Date.now() - from} ms`);
     }
     if (errors.length) say(false, 'no errors on the pages', `\n${errors.join('\n')}`);
     return steps.every((s) => s.ok) ? 0 : 1;

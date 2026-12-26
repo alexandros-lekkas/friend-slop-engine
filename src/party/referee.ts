@@ -10,8 +10,13 @@
  *   - `wake`: call `wake(now)` at that time. It replaces the time from the call before.
  *   - After a restart, call `present(seats)` with the sockets that are still there.
  *
+ * Without a server it runs in the host's own browser and moves on with the game: see peer.ts.
+ *
  * All times are in milliseconds.
  */
+import { CLOSE } from './close.ts';
+export { CLOSE };
+
 export const LIMITS = {
   /** Players in a room, unless its maker asks for another number. */
   most: 8,
@@ -35,8 +40,6 @@ export const LIMITS = {
   window: 10_000,
 } as const;
 
-/** Why the referee closes a socket. */
-export const CLOSE = { bad: 4400, twin: 4401, none: 4404, full: 4409, old: 4410, taken: 4411, empty: 4412, limit: 4429 } as const;
 export type Refused = 'none' | 'taken' | 'full' | 'empty';
 
 /** The player's seat, its secret, and how often it has changed owners. */
@@ -125,6 +128,7 @@ export class Referee {
   /** Undefined when there is no room. Plain JSON. */
   state: RefereeState | undefined;
   private cap: number;
+  private keys: boolean;
   private fx: Effects = { send: [], close: [], save: false };
   /** How much each seat has sent lately, and when it last asked about the host. Only here: after a sleep all start anew. */
   private sent = new Map<number, { since: number; n: number }>();
@@ -132,9 +136,13 @@ export class Referee {
   /** The host changed during this call, so the new one gets the save. */
   private moved = false;
 
-  /** `most`: no room gets more seats than this, whatever its maker asks for. */
-  constructor(state: RefereeState | undefined, options: { most?: number } = {}) {
+  /**
+   * `most`: no room gets more seats than this, whatever its maker asks for. `keys`: a token is the public half of a key, and whoever
+   * wraps this has checked that the player has the other half. So all may see the state, and any of them can go on with it.
+   */
+  constructor(state: RefereeState | undefined, options: { most?: number; keys?: boolean } = {}) {
     this.state = state;
+    this.keys = options.keys ?? false;
     this.cap = options.most ?? 16;
   }
 
@@ -158,7 +166,7 @@ export class Referee {
       if (!free.length) return { no: 'full', ...this.done() };
       seat = free.reduce((a, b) => (b.at < a.at ? b : a)).i;
     }
-    s.seats[seat] = { token: secret(), owner: (s.seats[seat]?.owner ?? 0) + 1, here: false, at: now };
+    s.seats[seat] = { token: this.keys && token ? token : secret(), owner: (s.seats[seat]?.owner ?? 0) + 1, here: false, at: now };
     return this.sit(seat, now);
   }
 
@@ -302,8 +310,18 @@ export class Referee {
     return this.done();
   }
 
-  /** The lowest seat, but rather somebody with a world and a page that answers. */
-  private next(): number {
+  /** This referee has come from another browser: everybody hears where things stand. `anew`: the same host, but its reign counts as a new one. */
+  lead(now: number, anew = false): Effects {
+    this.expire(now);
+    if (!this.state) return this.done();
+    if (anew) this.move(this.state.host, now);
+    this.moved = true;
+    this.tellAll();
+    return this.done();
+  }
+
+  /** Who hosts after this one, or -1. The lowest seat, but rather somebody with a world and a page that answers. */
+  next(): number {
     const s = this.state!;
     let best = -1, least = Infinity;
     s.seats.forEach((x, i) => {

@@ -2,11 +2,13 @@
  * Friends in one game. The referee (referee.ts) gives everybody a seat and names the host. Then the browsers talk directly: everybody
  * has a line to everybody, for voices and so that the next host can go on at once, but the game itself goes only between guests and host.
  */
-import { askIce, iceConfig } from './ice.ts';
+import { CLOSE } from './close.ts';
+import { askIceAt, iceConfig } from './ice.ts';
 import { Link } from './link.ts';
 import { cleanCode, cleanName, isCode, newCode } from './names.ts';
+import type { Door, Lines, PeerDoor } from './peer.ts';
 import { copyBody } from './playback.ts';
-import { CLOSE, type FromReferee, type SignalData, type ToReferee } from './referee.ts';
+import type { FromReferee, SignalData, ToReferee } from './referee.ts';
 import { freeSeat, keepSeat, keepWorld, keptWorld, mySeat } from './seat.ts';
 import { GuestSession, HostSession, type Message } from './session.ts';
 import type { Rules, Session, World } from './types.ts';
@@ -36,8 +38,17 @@ export interface RoomEvents<W extends World, A, E> {
   gone?(id: number): void;
 }
 export interface RoomOptions {
-  /** Where the referee is. Default `/party` on the page's own server. */
+  /**
+   * Is there a server that brings players together: the Worker, or Vite in dev? Default true. With false the game needs none and runs
+   * from plain files anywhere. Browsers find each other over public relays, and the host's browser does the rest. All else is the same.
+   */
+  server?: boolean;
+  /** Where that server is. Default `/party` on the page's own one. */
   at?: string;
+  /** An address that answers with TURN servers, for players whose networks let no direct line through. Default `/party/ice`, and none with `server: false`. */
+  ice?: string;
+  /** With `server: false`: other relays than the package's own (Nostr, `wss://…`). Name them in the Vite plugin too. */
+  relays?: string[];
   /** Only pages with the same one play together. Change it with the rules: old pages stay open for days after a release. */
   version?: string;
   /** For create(): a code of your own, five letters without I and O. */
@@ -54,7 +65,9 @@ type Word =
   /** Whom each player in the world belongs to, so that the next host gives nobody the things of somebody else. */
   | { r: 'owners'; list: [seat: number, owner: number][] }
   /** For somebody who cannot hear the referee just now. */
-  | { r: 'lead'; epoch: number; host: number };
+  | { r: 'lead'; epoch: number; host: number }
+  /** Without a server: what would go through it. */
+  | { r: 'peer'; m: Parameters<PeerDoor['hear']>[1] };
 
 /** Silence from the host for so long is odd: it speaks twenty times a second. */
 const SILENT = 4000;
@@ -79,12 +92,15 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
   private who: Me;
   private on: RoomEvents<W, A, E>;
   private base: string;
+  private server: boolean;
+  private relays: string[] | undefined;
+  private ice: string | undefined;
   private version: string;
   private fresh: boolean;
   private making: boolean;
   private patience: number;
 
-  private socket: WebSocket | undefined;
+  private socket: Door | undefined;
   private token: string | undefined;
   private failures = 0;
   private reopen: ReturnType<typeof setTimeout> | undefined;
@@ -112,6 +128,8 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
   private began = performance.now();
   private heard = 0;
   private asked = 0;
+  /** When each player was last heard. Only without a server: there it is the only sign of life. */
+  private spoke = new Map<number, number>();
   private looked = performance.now();
   private saved = 0;
   private ticked = { count: 0, at: 0 };
@@ -135,6 +153,9 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
     this.on = on;
     this.making = this.fresh = making;
     this.base = options.at ?? '/party';
+    this.server = options.server ?? true;
+    this.relays = options.relays;
+    this.ice = options.ice ?? (this.server ? `${this.base}/ice` : undefined);
     this.version = options.version ?? '';
     this.patience = options.patience ?? PATIENCE;
     this.timer = setInterval(() => this.watch(), 500);
@@ -145,7 +166,7 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
     }
     addEventListener('pagehide', this.hide);
     addEventListener('pageshow', this.show);
-    void askIce(this.base);
+    void askIceAt(this.ice);
     void this.connect();
   }
 
@@ -188,15 +209,10 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
     clearTimeout(this.reopen);
     if (!this.token && !this.making) this.token = await mySeat(this.code);
     if (this.shut || this.socket) return;
-    const url = new URL(`${this.base}/ws`, location.href);
-    url.protocol = url.protocol.replace('http', 'ws');
-    url.searchParams.set('room', this.code);
-    if (this.fresh) {
-      url.searchParams.set('new', '1');
-      if (this.rules.most) url.searchParams.set('most', String(this.rules.most));
-    }
-    if (this.token) url.searchParams.set('token', this.token);
-    const socket = (this.socket = new WebSocket(url));
+    let socket: Door;
+    try { socket = this.server ? this.dial() : await this.meet(); } catch { return this.lost(1006); }
+    if (this.shut || this.socket) return socket.close();
+    this.socket = socket;
     this.refused = '';
     this.pinged = this.ponged = performance.now();
     socket.onmessage = ({ data }) => {
@@ -212,6 +228,27 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
       this.socket = undefined;
       this.lost(code);
     };
+  }
+  /** Without a server. Only here, so that no other game loads it. */
+  private async meet(): Promise<Door> {
+    const { PeerDoor } = await import('./peer.ts');
+    const lines: Lines = {
+      send: (seat, m) => this.word(seat, { r: 'peer', m } as Word),
+      open: (seat) => !!this.links.get(seat)?.open,
+      quiet: (seat) => performance.now() - (this.spoke.get(seat) ?? -Infinity),
+    };
+    return new PeerDoor({ code: this.code, fresh: this.fresh, token: this.token, most: this.rules.most, relays: this.relays }, lines);
+  }
+  private dial(): Door {
+    const url = new URL(`${this.base}/ws`, location.href);
+    url.protocol = url.protocol.replace('http', 'ws');
+    url.searchParams.set('room', this.code);
+    if (this.fresh) {
+      url.searchParams.set('new', '1');
+      if (this.rules.most) url.searchParams.set('most', String(this.rules.most));
+    }
+    if (this.token) url.searchParams.set('token', this.token);
+    return new WebSocket(url);
   }
   private say(m: ToReferee): boolean {
     if (this.socket?.readyState !== 1) return false;
@@ -377,7 +414,7 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
   private word(id: number, m: Word): void { this.links.get(id)?.send(JSON.stringify(m)); }
 
   private async offer(id: number): Promise<void> {
-    const config = await iceConfig(this.base);
+    const config = await iceConfig(this.ice);
     if (this.shut || this.links.has(id) || !this.here.has(id) || this.socket?.readyState !== 1) return;
     this.wire(id, Math.random().toString(36).slice(2, 12) || 'a', true, config);
   }
@@ -387,7 +424,7 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
       if (link?.name === line) void link.hear(data);
       return;
     }
-    const config = await iceConfig(this.base);
+    const config = await iceConfig(this.ice);
     const now = this.links.get(from);
     // Both offered at once: the one of the higher seat counts.
     if (this.shut || (now?.mine && !now.open && this.me > from)) return;
@@ -435,6 +472,7 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
 
   private message(from: number, m: Message): void {
     if (from === this.host) this.heard = performance.now();
+    if (!this.server) this.spoke.set(from, performance.now());
     if (typeof m === 'string' && m.startsWith('{"r":')) {
       let word: Word;
       try { word = JSON.parse(m); } catch { return; }
@@ -452,8 +490,9 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
   }
   private hearWord(from: number, m: Word): void {
     if (m.r === 'hello') return this.admit(from, m);
+    if (m.r === 'peer') return void (this.socket as Partial<PeerDoor> | undefined)?.hear?.(from, m.m);
     // The referee's word counts. Only while I cannot hear it do I take somebody else's.
-    if (m.r === 'lead' && this.socket?.readyState !== 1 && Number.isSafeInteger(m.epoch) && m.epoch > this.epoch && m.host === from) return this.learn({ host: from, epoch: m.epoch, here: [...this.here] });
+    if (m.r === 'lead' && this.server && this.socket?.readyState !== 1 && Number.isSafeInteger(m.epoch) && m.epoch > this.epoch && m.host === from) return this.learn({ host: from, epoch: m.epoch, here: [...this.here] });
     if (from !== this.host) return;
     if (m.r === 'no' && (m.why === 'full' || m.why === 'version')) return this.end(m.why);
     if (m.r === 'owners' && Array.isArray(m.list)) this.owners = new Map(m.list.filter((p) => Array.isArray(p) && p.every(Number.isSafeInteger)));
@@ -484,7 +523,8 @@ export class Room<W extends World = World, A = unknown, E = unknown> {
       this.lost(1006);
     }
     if (this.me < 0) {
-      if (now - this.began > this.patience) this.end('offline');
+      // Without a server there is a way to the others as soon as it seeks them, and it says itself when nobody is there.
+      if (now - this.began > this.patience && !(socket as Partial<PeerDoor> | undefined)?.up) this.end('offline');
       return;
     }
     for (const [id, until] of this.away) if (now > until) {

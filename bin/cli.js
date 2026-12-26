@@ -10,7 +10,7 @@ const HELP = `${own.name} ${own.version}
                      --phone --quality low|medium|high --shots a,b --built --query a=1 --url <address> --software
   bench              speed with and without one part of the engine
                      --without still,lod,shadow,settle,warm,governor --shot <name> --rounds 3 --seconds 3 --phone --dev --url <address>
-  party              two browsers play together, and the host leaves        --built --url <address> --key w
+  party              two browsers play together, and the host leaves        --crash --built --url <address> --key w
   help
 
 look, bench, party, new and add print JSON with --json, and end with 1 when something is wrong.

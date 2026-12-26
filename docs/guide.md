@@ -6,7 +6,7 @@ For people and coding agents who make a game with `friend-slop-engine`. Every ty
 
 ```sh
 npx https://github.com/alexandros-lekkas/friend-slop-engine/releases/latest/download/friend-slop-engine.tgz new my-game
-# add --party for friends, --cloudflare for hosting
+# add --party for friends, --cloudflare for a server of your own
 npx slop add party                  # later, in a game that exists
 ```
 
@@ -120,11 +120,25 @@ const on = {
   closed: (why: string) => { session = undefined; console.log(why); },
 };
 const room = location.hash.length > 1
-  ? Room.join(location.hash.slice(1), rules, { name: 'Ana', look: 0 }, on)
-  : Room.create(rules, { name: 'Ana', look: 0 }, on);
+  ? Room.join(location.hash.slice(1), rules, { name: 'Ana', look: 0 }, on, { server: false })
+  : Room.create(rules, { name: 'Ana', look: 0 }, on, { server: false });
 ```
 
-Set `engine({ party: true })` in the Vite config, and rooms work in `npm run dev` on two tabs. The server only introduces browsers and says who hosts; the game goes from browser to browser.
+The game goes from browser to browser. How browsers find each other is one option, and nothing else in the game changes:
+
+| | `{ server: false }` | default |
+|---|---|---|
+| Needs | any static host, over https | the Cloudflare Worker (`add cloudflare`) |
+| Vite config | `engine({ party: { server: false } })` | `engine({ party: true })` |
+| They meet through | public relays that other people run | your Worker, or Vite in dev |
+| Joining | 1 to 3 seconds | under a second |
+| A wrong code | 12 seconds until "Nobody is in there" | at once |
+
+Without a server:
+
+- The relays (Nostr) see that somebody meets, and their network addresses. The rest is sealed with the room's code. The game never goes through them. If all of them are down, nobody can join; whoever plays goes on. `relays` names others, in `Room` and in the Vite plugin.
+- Some home and mobile networks let no direct connection through. That player reads "Your network lets no direct connection through. Try another one." after half a minute. Only a TURN relay helps: give `ice` an address that answers with `{ iceServers }`, for example your own Worker's. With the Cloudflare Worker it is `relay`, see Hosting.
+- Whoever has the code can come in, and could pretend to be the host to somebody new. Share codes with friends only.
 
 - The host decides. A guest sends keys and acts, and an act may be forged: check it in `valid` and `act`.
 - The host may leave at any moment. The next one goes on from the world alone, so keep nothing that matters outside it.
@@ -177,7 +191,7 @@ Browsers allow sound only after a click or a key: call `sound.resume()` there. `
 
 `npx slop add cloudflare` writes a `worker.js`, its config and a README with every step. Rooms, a leaderboard and the play log fit in Cloudflare's free plan (100,000 requests a day; the files of the game are not counted). The relay for players who cannot reach each other directly may cost money, so it is off.
 
-A game without rooms, board or log is only files: put `dist` anywhere.
+A game without board or log, and alone or with `{ server: false }`, is only files: put `dist` anywhere. The headers in `_headers` are for Cloudflare and Netlify.
 
 ## Looking at the result
 
